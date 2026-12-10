@@ -190,9 +190,10 @@ function buildSlotLayouts(photoMeta) {
       }
     }
 
-    // Gentle curvature cap so faces & details stay flat enough to read razor-sharply
-    const rAtCenter = Math.max(0.92, getTreeEnvelopeRadius(heightBand) + 0.14);
-    const maxSafeWidth = rAtCenter * 1.48;
+    // Ensure even the TOP corners of the rectangular portrait stay comfortably inside the tree's golden cone silhouette
+    const hTop = Math.min(0.92, heightBand + (panelH * 0.5) / TREE.HEIGHT);
+    const rAtTop = Math.max(0.75, getTreeEnvelopeRadius(hTop) + 0.14);
+    const maxSafeWidth = rAtTop * 1.55;
     let panelW = panelH * meta.aspect;
     if (panelW > maxSafeWidth) {
       const scaleDown = maxSafeWidth / panelW;
@@ -200,6 +201,7 @@ function buildSlotLayouts(photoMeta) {
       panelH *= scaleDown;
     }
 
+    const rAtCenter = Math.max(0.95, getTreeEnvelopeRadius(heightBand) + 0.16);
     const plateH = slotCount <= 4 ? 2.5 : slotCount <= 6 ? 2.1 : 1.82;
     const plateW = plateH * meta.aspect;
 
@@ -307,12 +309,28 @@ export function createPhotoMemoriesLayer(parentGroup) {
 
       rotMat.makeRotationFromEuler(slot.startTilt);
 
+      // Build an EXACT orthonormal tangent frame flush along the tree cone slope at (slot.treeAngle, yCenter):
+      // Guarantees a 100% regular, undistorted rectangular silhouette (zero pear/egg tapering or jagged edges!)
       const yCenter = TREE.BASE_Y + slot.treeHeight * TREE.HEIGHT;
-      const rCenter = getTreeEnvelopeRadius(slot.treeHeight) + 0.16;
+      const rCenter = getTreeEnvelopeRadius(slot.treeHeight) + 0.18;
       const hStep = 0.04;
-      const rBelow = getTreeEnvelopeRadius(Math.max(0.01, slot.treeHeight - hStep)) + 0.16;
-      const rAbove = getTreeEnvelopeRadius(Math.min(0.98, slot.treeHeight + hStep)) + 0.16;
+      const rBelow = getTreeEnvelopeRadius(Math.max(0.01, slot.treeHeight - hStep)) + 0.18;
+      const rAbove = getTreeEnvelopeRadius(Math.min(0.98, slot.treeHeight + hStep)) + 0.18;
       const drPerUnitY = (rAbove - rBelow) / (2 * hStep * TREE.HEIGHT);
+
+      const cosA = Math.cos(slot.treeAngle);
+      const sinA = Math.sin(slot.treeAngle);
+      // Rightward tangent vector (when facing +Z at theta = PI/2, right is +X = (sinA, 0, -cosA))
+      const rightDir = new THREE.Vector3(sinA, 0, -cosA).normalize();
+      // Upward vector tilted gracefully along the Christmas tree cone slope
+      const upSlopeDir = new THREE.Vector3(
+        cosA * drPerUnitY,
+        1.0,
+        sinA * drPerUnitY
+      ).normalize();
+      // Outward surface normal perpendicular to the tilted rectangular panel
+      const panelNormal = new THREE.Vector3().crossVectors(rightDir, upSlopeDir).normalize();
+      const panelOrigin = new THREE.Vector3(cosA * rCenter, yCenter, sinA * rCenter);
 
       for (let gy = 0; gy < gridN; gy++) {
         for (let gx = 0; gx < gridN; gx++) {
@@ -324,11 +342,18 @@ export function createPhotoMemoriesLayer(parentGroup) {
           const cx = uFrac - 0.5;
           const cy = vFrac - 0.5;
 
-          // Keep core ~80% razor-sharp & undistorted; organically dissolve outer ~20% into starry gold dust
-          const boxDist = Math.max(Math.abs(cx * 2.0), Math.abs(cy * 2.0));
+          // Clean, regular rounded-rectangle signed distance (sleek 6% corner radius — ZERO oval/jagged blob!)
+          const halfX = 0.5;
+          const halfY = 0.5;
+          const cornerR = 0.06;
+          const qx = Math.abs(cx) - (halfX - cornerR);
+          const qy = Math.abs(cy) - (halfY - cornerR);
+          const rectSdf =
+            Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) +
+            Math.min(Math.max(qx, qy), 0) -
+            cornerR; // <= 0 inside clean rounded rectangle, > 0 outside corners
+
           const radDist = Math.hypot(cx * 2.0, cy * 2.0);
-          const organicRipple = 0.07 * Math.sin(cx * 14.0 + s * 2.1) * Math.cos(cy * 14.0 - s * 1.7);
-          const edgeDist = radDist * 0.62 + boxDist * 0.38 + organicRipple;
 
           // 1. Outer perimeter start plate
           localPt.set(cx * slot.plateW, cy * slot.plateH, 0);
@@ -347,27 +372,34 @@ export function createPhotoMemoriesLayer(parentGroup) {
           aShatterDir[i3 + 1] = shatterVec.y;
           aShatterDir[i3 + 2] = shatterVec.z;
 
-          // 2. Ultra-precise pixel placement in core (minimal jitter = crystal-clear faces & details!)
-          // Only outer rim scatters organically into golden stardust
-          const rimFactor = THREE.MathUtils.smoothstep(edgeDist, 0.80, 1.15);
-          const microJitterX = (Math.random() - 0.5) * gridPitch * (0.07 + rimFactor * 7.5);
-          const microJitterY = (Math.random() - 0.5) * gridPitch * (0.07 + rimFactor * 7.5);
-          const microDepth = (Math.random() - 0.5) * (0.015 + rimFactor * 0.22);
+          // 2. Clean, geometrically regular rectangular particle grid on the tree!
+          // Tiny micro-jitter (0.03 * pitch) keeps the photo silhouette crisp, straight, and 100% regular
+          const localX = cx * slot.panelW + (Math.random() - 0.5) * gridPitch * 0.03;
+          const localY = cy * slot.panelH + (Math.random() - 0.5) * gridPitch * 0.03;
+          // Very gentle uniform cylindrical bend inward along horizontal edges so it hugs the 3D tree cleanly
+          const gentleCurveBack = -((localX * localX) / Math.max(2.6, rCenter * 2.2));
 
-          const localY = cy * slot.panelH + microJitterY;
-          const worldY = yCenter + localY;
-          const targetH = THREE.MathUtils.clamp((worldY - TREE.BASE_Y) / TREE.HEIGHT, 0.03, 0.94);
+          const tx =
+            panelOrigin.x +
+            rightDir.x * localX +
+            upSlopeDir.x * localY +
+            panelNormal.x * gentleCurveBack;
+          const ty =
+            panelOrigin.y +
+            rightDir.y * localX +
+            upSlopeDir.y * localY +
+            panelNormal.y * gentleCurveBack;
+          const tz =
+            panelOrigin.z +
+            rightDir.z * localX +
+            upSlopeDir.z * localY +
+            panelNormal.z * gentleCurveBack;
 
-          // Gentle curvature wrap (facing +Z, +X maps to -dTheta -> zero mirroring, zero warp)
-          const localX = cx * slot.panelW + microJitterX;
-          const dTheta = -localX / Math.max(1.15, rCenter * 1.12);
-          const theta = slot.treeAngle + dTheta;
+          const targetH = THREE.MathUtils.clamp((ty - TREE.BASE_Y) / TREE.HEIGHT, 0.03, 0.94);
 
-          const r = Math.max(0.35, rCenter + localY * drPerUnitY + microDepth);
-
-          aTargetPos[i3] = Math.cos(theta) * r;
-          aTargetPos[i3 + 1] = worldY;
-          aTargetPos[i3 + 2] = Math.sin(theta) * r;
+          aTargetPos[i3] = tx;
+          aTargetPos[i3 + 1] = ty;
+          aTargetPos[i3 + 2] = tz;
 
           // 3. Exact sub-pixel UV window in GPU atlas
           const tileUvSpan = meta.cellUv / gridN;
@@ -376,14 +408,14 @@ export function createPhotoMemoriesLayer(parentGroup) {
           aUvBounds[i4 + 2] = tileUvSpan;
           aUvBounds[i4 + 3] = tileUvSpan;
 
-          // 4. Crisp core particle size, soft feathered rim
-          const edgeKeep = 1.0 - THREE.MathUtils.smoothstep(edgeDist, 0.78, 1.14);
-          const dotSize = baseTreeDotSize * (0.94 + Math.random() * 0.12) * (0.48 + 0.52 * edgeKeep);
+          // 4. Clean rounded-rectangle visibility (1.0 everywhere inside the crisp photo, smooth 0 at rounded corners)
+          const edgeKeep = 1.0 - THREE.MathUtils.smoothstep(rectSdf, -0.015, 0.012);
+          const dotSize = baseTreeDotSize * (0.96 + Math.random() * 0.08);
 
           aTileMeta[i4] = tileStartSize;
           aTileMeta[i4 + 1] = dotSize;
           aTileMeta[i4 + 2] = edgeKeep;
-          aTileMeta[i4 + 3] = s / Math.max(1, slots.length);
+          aTileMeta[i4 + 3] = Math.max(0, Math.min(1, 1.0 - Math.abs(rectSdf + 0.016) / 0.022));
 
           // 5. Shatter & flight seeds
           const edgeLead = Math.max(0, 1.0 - radDist * 0.65);
@@ -447,6 +479,7 @@ export function createPhotoMemoriesLayer(parentGroup) {
         varying float vFlyP;
         varying float vShatterP;
         varying float vEdgeKeep;
+        varying float vBorderGlow;
         varying float vTwinkle;
         varying float vCascade;
         varying float vFacing;
@@ -464,6 +497,7 @@ export function createPhotoMemoriesLayer(parentGroup) {
           float startSize = aTileMeta.x;
           float treeDotSize = aTileMeta.y;
           float edgeKeep = aTileMeta.z;
+          float borderGlow = aTileMeta.w;
 
           float phase = aSeed.x;
           float delay = aSeed.y;
@@ -480,6 +514,7 @@ export function createPhotoMemoriesLayer(parentGroup) {
           vFlyP = flyP;
           vShatterP = shatterP;
           vEdgeKeep = edgeKeep;
+          vBorderGlow = borderGlow;
 
           vec3 startPos = vec3(
             aStartPos.x * uViewportScale.x,
@@ -505,12 +540,12 @@ export function createPhotoMemoriesLayer(parentGroup) {
           centerPos.xz = mat2(cR, -sR, sR, cR) * centerPos.xz;
           centerPos.y += midFlight * (0.45 - targetH * 0.28) * 0.85;
 
-          // Crisp front-facing clarity window; grazing side-on panels dissolve smoothly so no thin edge slivers appear
+          // Crisp front-facing clarity window; grazing side-on panels vanish cleanly so no thin edge lines show on the silhouette
           vec3 worldCenter = (modelMatrix * vec4(centerPos, 1.0)).xyz;
           vec3 outwardDir = normalize(vec3(worldCenter.x, 0.0, worldCenter.z) + vec3(0.0, 0.0, 0.0001));
           vec3 toCamDir = normalize(cameraPosition - worldCenter);
           float facingDot = dot(outwardDir, toCamDir);
-          vFacing = mix(1.0, smoothstep(0.32, 0.62, facingDot), flyP);
+          vFacing = mix(1.0, smoothstep(0.45, 0.72, facingDot), flyP);
 
           // Delicate sparkle without muddying the photograph
           float tw = 0.5 + 0.5 * sin(uTime * (2.0 + fract(phase) * 1.8) + phase * 4.1);
@@ -530,7 +565,7 @@ export function createPhotoMemoriesLayer(parentGroup) {
           mvCenter.xy += quadOffset;
           gl_Position = projectionMatrix * mvCenter;
 
-          vAlpha = uPhotoAppear * mix(0.98, (0.04 + 0.96 * edgeKeep) * vFacing, flyP);
+          vAlpha = uPhotoAppear * mix(0.98, edgeKeep * vFacing, flyP);
         }
       `,
       fragmentShader: /* glsl */ `
@@ -545,6 +580,7 @@ export function createPhotoMemoriesLayer(parentGroup) {
         varying float vFlyP;
         varying float vShatterP;
         varying float vEdgeKeep;
+        varying float vBorderGlow;
         varying float vTwinkle;
         varying float vCascade;
         varying float vFacing;
@@ -583,12 +619,13 @@ export function createPhotoMemoriesLayer(parentGroup) {
           float borderLine = smoothstep(0.35, 0.48, squareEdge) * vShatterP * (1.0 - vFlyP * 0.85);
           float midFlightSpark = sin(vFlyP * 3.14159265);
 
-          // Core of the photo stays razor-clear true photo color; feathered outer edge turns smoothly into 24K gold dust!
-          float colorMix = mix(0.99, clamp(uVividness * (0.25 + 0.75 * vEdgeKeep), 0.25, 0.98), vFlyP);
+          // Keep true crisp photo color across the entire regular rounded rectangle; subtle champagne-gold particle hairline on clean perimeter
+          float colorMix = mix(0.99, clamp(uVividness, 0.35, 0.98), vFlyP);
           vec3 settledCol = mix(goldPalette, filmPhoto, colorMix);
+          settledCol = mix(settledCol, vec3(1.0, 0.84, 0.42), vBorderGlow * 0.55);
 
           settledCol *= vTwinkle;
-          settledCol += vec3(1.0, 0.84, 0.40) * particleCore * (0.04 + vCascade * 0.5 + uStarFlash * 0.22);
+          settledCol += vec3(1.0, 0.84, 0.40) * particleCore * (0.04 + vBorderGlow * 0.25 + vCascade * 0.5 + uStarFlash * 0.22);
 
           vec3 startCol = filmPhoto * 0.84;
           vec3 col = mix(startCol, settledCol, vFlyP);
