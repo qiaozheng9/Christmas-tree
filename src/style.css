@@ -772,6 +772,117 @@ body.pure-mode .luxury-controls {
   box-shadow: inset 0 0 0 1px rgba(246, 216, 138, 0.45);
 }
 
+/* Export MP4 Studio Modal */
+.export-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.export-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.export-pill {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: rgba(228, 210, 170, 0.66);
+  font-family: var(--font-serif-zh);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.export-pill.active {
+  background: linear-gradient(135deg, rgba(222, 174, 72, 0.36), rgba(164, 118, 34, 0.44));
+  color: #fff7df;
+  box-shadow: inset 0 0 0 1px rgba(246, 216, 138, 0.48);
+}
+
+.export-summary {
+  margin-top: 4px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(228, 194, 114, 0.18);
+  background: rgba(8, 26, 19, 0.52);
+  font-family: var(--font-serif-zh);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: rgba(242, 222, 174, 0.86);
+  text-align: center;
+}
+
+.export-progress-box {
+  margin-top: 16px;
+  padding: 16px 16px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(232, 196, 112, 0.26);
+  background: rgba(5, 18, 13, 0.72);
+}
+
+.progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-family: var(--font-serif-zh);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.progress-phase {
+  color: #f8e5b6;
+}
+
+.progress-pct {
+  font-family: var(--font-serif-en);
+  color: #f2cf7e;
+  letter-spacing: 0.14em;
+}
+
+.progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(230, 196, 114, 0.14);
+  overflow: hidden;
+}
+
+.progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b88022 0%, #f5d787 55%, #fff5d6 100%);
+  box-shadow: 0 0 14px rgba(245, 215, 135, 0.65);
+  transition: width 0.16s linear;
+}
+
+.progress-sub {
+  margin-top: 9px;
+  font-family: var(--font-serif-zh);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: rgba(220, 204, 166, 0.62);
+  text-align: center;
+}
+
+.export-error {
+  margin-top: 12px;
+  font-family: var(--font-serif-zh);
+  font-size: 12px;
+  color: #f39a8c;
+  text-align: center;
+  line-height: 1.5;
+}
+
 /* Full-screen drag-over veil */
 .global-drop-veil {
   position: fixed;

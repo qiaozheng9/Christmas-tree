@@ -13,6 +13,7 @@ import { createGoldenRibbonsLayer } from './scene/goldenRibbons.js';
 import { createDecorationsLayer } from './scene/decorations.js';
 import { createSnowAtmosphereLayer } from './scene/atmosphere.js';
 import { createPhotoMemoriesLayer, loadImageFromFile } from './scene/photoMemories.js';
+import { exportAnimationToMp4, triggerVideoDownload } from './export/videoExporter.js';
 
 // ============================================================================
 // Curated Haute-Luxury Editorial Copy Phrases
@@ -66,6 +67,7 @@ const btnPhotos = document.getElementById('btn-photos');
 const btnPhotosLabel = document.getElementById('btn-photos-label');
 const btnCopy = document.getElementById('btn-copy');
 const btnCopyLabel = document.getElementById('btn-copy-label');
+const btnExport = document.getElementById('btn-export');
 const btnReplay = document.getElementById('btn-replay');
 const btnAspect = document.getElementById('btn-aspect');
 const btnPure = document.getElementById('btn-pure');
@@ -90,6 +92,25 @@ const inputCopySubtitle = document.getElementById('input-copy-subtitle');
 const btnResetCopy = document.getElementById('btn-reset-copy');
 const copyModePills = Array.from(document.querySelectorAll('.copy-mode-pill'));
 const presetChips = Array.from(document.querySelectorAll('.preset-chip'));
+
+const exportModal = document.getElementById('export-modal');
+const btnExportModalClose = document.getElementById('btn-export-modal-close');
+const exportSettingsEl = document.getElementById('export-settings');
+const exportAspectPills = Array.from(document.querySelectorAll('#export-aspect-pills .export-pill'));
+const exportFpsPills = Array.from(document.querySelectorAll('#export-fps-pills .export-pill'));
+const exportDurPills = Array.from(document.querySelectorAll('#export-dur-pills .export-pill'));
+const pillDurShort = document.getElementById('pill-dur-short');
+const pillDurMid = document.getElementById('pill-dur-mid');
+const pillDurLong = document.getElementById('pill-dur-long');
+const exportSummaryEl = document.getElementById('export-summary');
+const exportProgressBox = document.getElementById('export-progress-box');
+const exportPhaseEl = document.getElementById('export-phase');
+const exportPctEl = document.getElementById('export-pct');
+const exportFillEl = document.getElementById('export-fill');
+const exportSubEl = document.getElementById('export-sub');
+const exportErrorEl = document.getElementById('export-error');
+const btnStartExport = document.getElementById('btn-start-export');
+const btnCancelExport = document.getElementById('btn-cancel-export');
 
 // ============================================================================
 // Renderer, Scene, Camera & Post-Processing Setup
@@ -176,7 +197,7 @@ const snowLayer = createSnowAtmosphereLayer(scene);
 // Responsive Framing Calculator
 // ============================================================================
 function getBaseCameraDistance() {
-  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  const aspect = camera.aspect || window.innerWidth / Math.max(1, window.innerHeight);
   const vFovRad = THREE.MathUtils.degToRad(camera.fov);
   const tanHalf = Math.tan(vFovRad * 0.5);
 
@@ -739,8 +760,266 @@ btnResetCopy.addEventListener('click', () => {
   closeCopyModal();
 });
 
+// ============================================================================
+// High-Definition MP4 Export Studio Controller
+// ============================================================================
+let isExporting = false;
+let activeExportController = null;
+const exportConfig = {
+  width: 1080,
+  height: 1920,
+  tag: '9x16',
+  fps: 30,
+  extraShowcaseSec: 7,
+};
+
+function computeExportDurationSec(extraSec = exportConfig.extraShowcaseSec) {
+  const hasPhotos = photoMemoriesLayer.hasPhotos();
+  const galleryEnd = hasPhotos ? photoMemoriesLayer.getGalleryDuration() : 0;
+  const treeShift = hasPhotos ? Math.max(0, galleryEnd - 0.45) : 0;
+  // Opening + star ignition finishes at tc = 8.2s, plus chosen showcase seconds
+  return Math.ceil(treeShift + 8.2 + extraSec);
+}
+
+function syncExportModalSummary() {
+  const dShort = computeExportDurationSec(4);
+  const dMid = computeExportDurationSec(7);
+  const dLong = computeExportDurationSec(13);
+
+  pillDurShort.textContent = `紧凑 (${dShort}s)`;
+  pillDurMid.textContent = `标准 (${dMid}s)`;
+  pillDurLong.textContent = `加长 (${dLong}s)`;
+
+  const totalSec = computeExportDurationSec();
+  exportSummaryEl.textContent = `将导出 ${exportConfig.width}×${exportConfig.height} · ${exportConfig.fps} FPS · 共 ${totalSec} 秒高清 MP4`;
+}
+
+function openExportModal() {
+  exportErrorEl.hidden = true;
+  exportErrorEl.textContent = '';
+  syncExportModalSummary();
+  exportModal.classList.add('open');
+  exportModal.setAttribute('aria-hidden', 'false');
+}
+
+function closeExportModal() {
+  if (isExporting) return;
+  exportModal.classList.remove('open');
+  exportModal.setAttribute('aria-hidden', 'true');
+}
+
+exportAspectPills.forEach((pill) => {
+  pill.addEventListener('click', () => {
+    if (isExporting) return;
+    exportAspectPills.forEach((p) => p.classList.remove('active'));
+    pill.classList.add('active');
+    exportConfig.width = Number.parseInt(pill.dataset.w || '1080', 10);
+    exportConfig.height = Number.parseInt(pill.dataset.h || '1920', 10);
+    exportConfig.tag = pill.dataset.tag || '9x16';
+    syncExportModalSummary();
+  });
+});
+
+exportFpsPills.forEach((pill) => {
+  pill.addEventListener('click', () => {
+    if (isExporting) return;
+    exportFpsPills.forEach((p) => p.classList.remove('active'));
+    pill.classList.add('active');
+    exportConfig.fps = Number.parseInt(pill.dataset.fps || '30', 10);
+    syncExportModalSummary();
+  });
+});
+
+exportDurPills.forEach((pill) => {
+  pill.addEventListener('click', () => {
+    if (isExporting) return;
+    exportDurPills.forEach((p) => p.classList.remove('active'));
+    pill.classList.add('active');
+    exportConfig.extraShowcaseSec = Number.parseInt(pill.dataset.extra || '7', 10);
+    syncExportModalSummary();
+  });
+});
+
+function renderDeterministicFrame(t, dt) {
+  const state = evaluateChoreography(t);
+  const targetRotSpeed = photoMemoriesLayer.hasPhotos() ? 0.095 : 0.14;
+  treeRoot.rotation.y = Math.max(0, state.tc - 2.0) * targetRotSpeed;
+
+  bloomPass.strength = 0.6 + state.starFlash * 0.55 + Math.sin(t * 1.15) * 0.04 * state.showcase;
+
+  // Deterministic silky camera path (no pointer jitter, instant exact curve sampling)
+  const tc = state.tc;
+  const baseDist = getBaseCameraDistance();
+  const dollyIn = smootherstep(0.0, 5.6, tc);
+  const starSettle = smootherstep(6.8, 8.4, tc);
+  const breathR = Math.sin(t * 0.55) * 0.36 * state.showcase;
+  const dist = baseDist * (1.2 - 0.19 * dollyIn - 0.015 * starSettle) + breathR;
+
+  const openOrbit = Math.sin(tc * 0.24) * 0.14 * (1.0 - state.showcase * 0.45) * state.treeAssemble;
+  const showcaseOrbit = Math.sin((tc - 8.0) * 0.19) * 0.18 * state.showcase;
+  const azim = openOrbit + showcaseOrbit;
+
+  const liftForStar = smootherstep(4.8, 7.3, tc) * 0.5 - smootherstep(7.8, 9.5, tc) * 0.28;
+  const breathY = Math.sin(t * 0.72) * 0.2 * state.showcase;
+  const targetCamY = 0.1 + liftForStar + breathY;
+
+  camera.position.set(Math.sin(azim) * dist, targetCamY, Math.cos(azim) * dist);
+  controls.target.set(
+    0,
+    -0.18 + smootherstep(5.0, 7.2, tc) * 0.34 - smootherstep(8.0, 9.6, tc) * 0.18,
+    0
+  );
+  camera.lookAt(controls.target);
+
+  backgroundLayer.update(t, state, camera);
+  particleTreeLayer.update(t, state);
+  photoMemoriesLayer.update(t, state, camera);
+  goldenRibbonsLayer.update(t, state);
+  decorationsLayer.update(t, state, camera);
+  snowLayer.update(t, state);
+
+  composer.render();
+  return state;
+}
+
+async function runMp4Export(overrides = null) {
+  if (isExporting) return null;
+
+  const width = overrides?.width ?? exportConfig.width;
+  const height = overrides?.height ?? exportConfig.height;
+  const fps = overrides?.fps ?? exportConfig.fps;
+  const tag = overrides?.tag ?? exportConfig.tag;
+  const durationSec = overrides?.durationSec ?? computeExportDurationSec();
+  const skipDownload = Boolean(overrides?.skipDownload);
+
+  isExporting = true;
+  activeExportController = new AbortController();
+
+  exportErrorEl.hidden = true;
+  exportSettingsEl.style.opacity = '0.45';
+  exportSettingsEl.style.pointerEvents = 'none';
+  exportProgressBox.hidden = false;
+  exportFillEl.style.width = '0%';
+  exportPctEl.textContent = '0%';
+  exportPhaseEl.textContent = '正在准备高清逐帧渲染...';
+  exportSubEl.textContent = '逐帧精准渲染中，请勿关闭当前标签页';
+  btnStartExport.disabled = true;
+  btnCancelExport.hidden = false;
+  btnExportModalClose.style.visibility = 'hidden';
+
+  // Save current live viewport & camera state so we restore seamlessly afterwards
+  const prevWidth = window.innerWidth;
+  const prevHeight = window.innerHeight;
+  const prevPr = getPixelRatio();
+  const prevCamPos = camera.position.clone();
+  const prevTarget = controls.target.clone();
+  const prevRotY = treeRoot.rotation.y;
+
+  try {
+    // Configure Three.js offscreen buffer to exact export resolution (without shifting CSS layout!)
+    const exportPointPr = Math.min(2.0, Math.max(1.25, height / 920));
+    renderer.setPixelRatio(1);
+    renderer.setSize(width, height, false);
+    composer.setSize(width, height);
+    bloomPass.setSize(width, height);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+
+    particleTreeLayer.setPixelRatio(exportPointPr);
+    goldenRibbonsLayer.setPixelRatio(exportPointPr);
+    decorationsLayer.setPixelRatio(exportPointPr);
+    snowLayer.setPixelRatio(exportPointPr);
+
+    const result = await exportAnimationToMp4({
+      width,
+      height,
+      fps,
+      durationSec,
+      renderAtTime: renderDeterministicFrame,
+      getCopyConfig: () => ({
+        customCopy,
+        phrases: getActivePhrases(),
+      }),
+      webglCanvas: renderer.domElement,
+      signal: activeExportController.signal,
+      onProgress: ({ frame, totalFrames, percent, phase, etaSec }) => {
+        exportFillEl.style.width = `${percent}%`;
+        exportPctEl.textContent = `${percent}%`;
+        exportPhaseEl.textContent = phase;
+        const etaStr = etaSec > 1 ? ` · 预计剩余约 ${Math.ceil(etaSec)} 秒` : '';
+        exportSubEl.textContent = `已渲染 ${frame} / ${totalFrames} 帧${etaStr}`;
+      },
+    });
+
+    exportFillEl.style.width = '100%';
+    exportPctEl.textContent = '100%';
+    exportPhaseEl.textContent = '导出完成，已开始下载！';
+    exportSubEl.textContent = `文件大小 ${(result.blob.size / (1024 * 1024)).toFixed(2)} MB`;
+
+    if (!skipDownload) {
+      const stamp = new Date().toISOString().slice(0, 10);
+      triggerVideoDownload(result.blob, `Lumiere-dOr-Christmas-Tree-${tag}-${stamp}.${result.ext}`);
+    }
+
+    return result;
+  } catch (err) {
+    if (err?.name !== 'AbortError') {
+      exportErrorEl.textContent = err?.message || '导出视频时遇到错误，请稍后重试或切换 30 FPS。';
+      exportErrorEl.hidden = false;
+    }
+    return null;
+  } finally {
+    // Restore live interactive viewport cleanly
+    camera.aspect = prevWidth / Math.max(1, prevHeight);
+    camera.updateProjectionMatrix();
+    camera.position.copy(prevCamPos);
+    controls.target.copy(prevTarget);
+    treeRoot.rotation.y = prevRotY;
+    controls.update();
+
+    renderer.setPixelRatio(prevPr);
+    renderer.setSize(prevWidth, prevHeight, false);
+    composer.setSize(prevWidth, prevHeight);
+    bloomPass.setSize(prevWidth, prevHeight);
+
+    particleTreeLayer.setPixelRatio(prevPr);
+    goldenRibbonsLayer.setPixelRatio(prevPr);
+    decorationsLayer.setPixelRatio(prevPr);
+    snowLayer.setPixelRatio(prevPr);
+
+    isExporting = false;
+    activeExportController = null;
+    exportSettingsEl.style.opacity = '1';
+    exportSettingsEl.style.pointerEvents = 'auto';
+    btnStartExport.disabled = false;
+    btnCancelExport.hidden = true;
+    btnExportModalClose.style.visibility = 'visible';
+    lastFrameWall = performance.now() * 0.001;
+  }
+}
+
+btnExport.addEventListener('click', openExportModal);
+btnExportModalClose.addEventListener('click', closeExportModal);
+exportModal.addEventListener('click', (e) => {
+  if (e.target === exportModal) closeExportModal();
+});
+btnStartExport.addEventListener('click', () => {
+  runMp4Export();
+});
+btnCancelExport.addEventListener('click', () => {
+  if (activeExportController) {
+    activeExportController.abort();
+  }
+});
+
+window.__testExportMp4 = (opts) => runMp4Export({ ...opts, skipDownload: true });
+
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (exportModal.classList.contains('open')) {
+      closeExportModal();
+      return;
+    }
     if (copyModal.classList.contains('open')) {
       closeCopyModal();
       return;
@@ -753,6 +1032,7 @@ window.addEventListener('keydown', (e) => {
   if (
     memoryModal.classList.contains('open') ||
     copyModal.classList.contains('open') ||
+    exportModal.classList.contains('open') ||
     (e.target instanceof Element && e.target.closest('input, textarea'))
   ) {
     return;
@@ -769,6 +1049,8 @@ window.addEventListener('keydown', (e) => {
     openMemoryModal();
   } else if (e.key === 't' || e.key === 'T') {
     openCopyModal();
+  } else if (e.key === 'e' || e.key === 'E') {
+    openExportModal();
   }
 });
 
@@ -936,6 +1218,7 @@ window.__setDemoTime = (seconds) => {
 // Resize Handling
 // ============================================================================
 window.addEventListener('resize', () => {
+  if (isExporting) return;
   const width = window.innerWidth;
   const height = window.innerHeight;
   const pr = getPixelRatio();
@@ -1003,6 +1286,7 @@ function updateCameraChoreography(elapsed, dt, state) {
 
 function animate() {
   requestAnimationFrame(animate);
+  if (isExporting) return;
 
   const nowWall = performance.now() * 0.001;
   const dt = Math.min(0.05, Math.max(0.001, nowWall - lastFrameWall));

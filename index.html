@@ -34,6 +34,9 @@
         <button type="button" class="ctrl-btn" id="btn-copy" title="自定义底部文字 (T)">
           <span id="btn-copy-label">文案</span>
         </button>
+        <button type="button" class="ctrl-btn ctrl-btn-gold" id="btn-export" title="导出高清 MP4 视频 (E)">
+          <span>导出 MP4</span>
+        </button>
         <button type="button" class="ctrl-btn" id="btn-replay" title="重播完整开场动画 (R)">
           <span>重播</span>
         </button>
@@ -130,6 +133,69 @@
               </button>
             </div>
           </form>
+        </div>
+      </div>
+
+      <!-- Luxury MP4 Video Export Modal -->
+      <div class="memory-modal-backdrop" id="export-modal" aria-hidden="true" role="dialog" aria-label="导出高清 MP4 视频">
+        <div class="memory-modal export-modal">
+          <button type="button" class="modal-close" id="btn-export-modal-close" aria-label="关闭">×</button>
+
+          <div class="modal-header">
+            <p class="modal-kicker">CINEMA EXPORT · H.264 MP4</p>
+            <h2 class="modal-title">导出高清 MP4 动画视频</h2>
+            <p class="modal-desc">逐帧无损同步渲染 3D 星光、上传照片与底部文案，自动去除控制按钮，可直接发布小红书 / 微信</p>
+          </div>
+
+          <div class="export-settings" id="export-settings">
+            <div class="export-row">
+              <span class="opt-label">视频画幅</span>
+              <div class="opt-pills" id="export-aspect-pills" role="radiogroup" aria-label="视频画幅">
+                <button type="button" class="export-pill active" data-w="1080" data-h="1920" data-tag="9x16">9:16 竖屏</button>
+                <button type="button" class="export-pill" data-w="1080" data-h="1440" data-tag="3x4">3:4 竖屏</button>
+                <button type="button" class="export-pill" data-w="1920" data-h="1080" data-tag="16x9">16:9 横屏</button>
+              </div>
+            </div>
+
+            <div class="export-row">
+              <span class="opt-label">视频帧率</span>
+              <div class="opt-pills" id="export-fps-pills" role="radiogroup" aria-label="视频帧率">
+                <button type="button" class="export-pill active" data-fps="30">30 FPS（推荐）</button>
+                <button type="button" class="export-pill" data-fps="60">60 FPS 丝滑</button>
+              </div>
+            </div>
+
+            <div class="export-row">
+              <span class="opt-label">展示时长</span>
+              <div class="opt-pills" id="export-dur-pills" role="radiogroup" aria-label="展示时长">
+                <button type="button" class="export-pill" data-extra="4" id="pill-dur-short">紧凑</button>
+                <button type="button" class="export-pill active" data-extra="7" id="pill-dur-mid">标准推荐</button>
+                <button type="button" class="export-pill" data-extra="13" id="pill-dur-long">加长</button>
+              </div>
+            </div>
+
+            <p class="export-summary" id="export-summary">将导出 1080×1920 · 30 FPS · 约 15 秒高清 MP4</p>
+          </div>
+
+          <div class="export-progress-box" id="export-progress-box" hidden>
+            <div class="progress-meta">
+              <span class="progress-phase" id="export-phase">正在初始化高清编码器...</span>
+              <span class="progress-pct" id="export-pct">0%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="export-fill"></div>
+            </div>
+            <p class="progress-sub" id="export-sub">逐帧精准渲染中，请勿关闭当前标签页</p>
+          </div>
+
+          <p class="export-error" id="export-error" hidden></p>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-ghost" id="btn-cancel-export" hidden>取消导出</button>
+            <button type="button" class="btn-primary-gold" id="btn-start-export">
+              <span>开始导出 MP4 视频</span>
+            </button>
+          </div>
         </div>
       </div>
 
