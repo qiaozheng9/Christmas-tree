@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TREE, getTreeEnvelopeRadius } from './constants.js';
 
 const ATLAS_GRID = 3; // Up to 9 photos in a 3x3 GPU texture atlas
-const CELL_SIZE = 682; // High-res 2046x2046 GPU atlas
+const CELL_SIZE = 1024; // Ultra-HD 3072x3072 GPU atlas (1024px per photo for razor-sharp faces & fine details!)
 const ATLAS_SIZE = ATLAS_GRID * CELL_SIZE;
 
 /**
@@ -320,8 +320,8 @@ export function createPhotoMemoriesLayer(parentGroup) {
     const { slots, galleryFinishTime } = buildSlotLayouts(photoMeta);
     galleryDuration = galleryFinishTime;
 
-    // High-definition particle grid so BOTH the giant center spotlight AND the tree panels are razor-clear!
-    const gridN = slots.length <= 2 ? 72 : slots.length <= 4 ? 64 : slots.length <= 6 ? 54 : 46;
+    // Ultra-fine particle resolution: 96x96 (9,216 particles/photo) for 1-2 photos, 84x84 (7,056) for 3-4 photos!
+    const gridN = slots.length <= 2 ? 96 : slots.length <= 4 ? 84 : slots.length <= 6 ? 68 : 56;
     const totalInstances = slots.length * gridN * gridN;
 
     const baseQuad = new THREE.PlaneGeometry(1, 1);
@@ -351,17 +351,17 @@ export function createPhotoMemoriesLayer(parentGroup) {
       const meta = photoMeta[slot.photoIdx];
 
       // Particle dot sizes at the 3 scales:
-      // 1. Big Center Spotlight: crisp particle dots (pitch * 1.16 -> clearly particle-made AND super sharp!)
+      // 1. Big Center Spotlight: seamless micro-tile pitch (1.07x) so the assembled center photo is RAZOR-SHARP HD while shimmering with fine particles!
       const heroPitch = Math.min(slot.heroW, slot.heroH) / gridN;
-      const heroDotSize = heroPitch * 1.18;
+      const heroDotSize = heroPitch * 1.07;
 
-      // 2. Waiting on Perimeter: compact crisp particle photo
+      // 2. Waiting on Perimeter: crisp compact particle photo
       const waitPitch = Math.min(slot.plateW, slot.plateH) / gridN;
-      const waitDotSize = waitPitch * 1.18;
+      const waitDotSize = waitPitch * 1.12;
 
-      // 3. Settled on Tree: crisp pointillist particle portrait
+      // 3. Settled on Tree: ultra-fine HD pointillist particle portrait
       const gridPitch = Math.min(slot.panelW, slot.panelH) / gridN;
-      const baseTreeDotSize = gridPitch * 1.24;
+      const baseTreeDotSize = gridPitch * 1.18;
 
       rotMat.makeRotationFromEuler(slot.startTilt);
 
@@ -540,6 +540,7 @@ export function createPhotoMemoriesLayer(parentGroup) {
         varying float vFlyP;
         varying float vShatterP;
         varying float vGoldMix;
+        varying float vHeroCrisp;
         varying float vSpotlightBoost;
         varying float vBorderGlow;
         varying float vTwinkle;
@@ -684,23 +685,28 @@ export function createPhotoMemoriesLayer(parentGroup) {
           vCascade = exp(-pow((targetH - uStarWave) * 5.0, 2.0)) * step(-0.5, uStarWave);
 
           // Dynamic particle dot size across ALL 4 phases:
-          // Golden dust -> BIG center spotlight dot -> compact perimeter waiting dot -> crisp tree dot
-          float dustDotSize = heroDotSize * mix(0.68, 1.0, gatherP);
+          // Swirling fine golden dust -> razor-sharp HD center photo -> crisp waiting photo -> HD tree particles
+          float dustDotSize = heroDotSize * mix(0.62, 1.0, gatherP);
           float stageDotSize = mix(dustDotSize, waitDotSize * waitResponsiveScale, parkP);
           float flightShrink = 1.0 - midFlight * 0.2;
           float settledSize = treeDotSize * (0.96 + 0.08 * tw + vCascade * 0.18);
           float tileSize = mix(stageDotSize * mix(1.0, 0.82, shatterP), settledSize, flyP) * flightShrink;
 
+          // 1.0 when locked in the BIG Center Spotlight (or parked intact waiting) -> razor-sharp HD clarity with subtle particle sheen!
+          // 0.0 when swirling as dust, shattering, flying, or settled as tree pointillism -> distinct glowing circular star-particles!
+          float intactStage = smoothstep(0.76, 0.99, gatherP) * (1.0 - shatterP) * (1.0 - flyP);
+          vHeroCrisp = intactStage * (1.0 - parkArc * 0.75);
+
           // Gold dust -> Photo color transition during Stage 1 synthesis (and golden trail during park & flight)
-          vGoldMix = (1.0 - smoothstep(0.35, 0.96, gatherP)) * (1.0 - flyP) + parkArc * 0.35;
+          vGoldMix = (1.0 - smoothstep(0.32, 0.95, gatherP)) * (1.0 - flyP) + parkArc * 0.3;
           // Crisp brightness spotlight while big at center, slightly softer while waiting on the side so active photo pops!
           float isWaitingOnSide = parkP * (1.0 - flyP);
-          vSpotlightBoost = mix(1.0, 0.72, isWaitingOnSide);
+          vSpotlightBoost = mix(1.0, 0.78, isWaitingOnSide);
 
-          // Camera-facing billboard micro-particle
+          // Camera-facing billboard micro-particle (ZERO flutter when locked crisp in center spotlight!)
           vec4 mvCenter = modelViewMatrix * vec4(centerPos, 1.0);
           float flutterAngle = midFlight * (phase * 2.0 + uTime * 3.2)
-                             + (1.0 - gatherP) * phase * 2.0
+                             + (1.0 - gatherP) * phase * 2.4
                              + shatterP * (1.0 - flyP) * sin(phase * 5.0) * 0.35;
           float cf = cos(flutterAngle);
           float sf = sin(flutterAngle);
@@ -710,13 +716,11 @@ export function createPhotoMemoriesLayer(parentGroup) {
           gl_Position = projectionMatrix * mvCenter;
 
           // Visibility gating:
-          // - Primary photos stay invisible until their spotlight beat starts, then fade in smoothly with golden gather
-          // - Back-side echo slots stay invisible until tree convergence begins
           float primaryVis = smoothstep(0.0, 0.14, localT - gDelay * 0.5) * edgeKeep;
           float echoVis = smoothstep(0.05, 0.35, flyP) * edgeKeep;
           float baseVis = isPrimary > 0.5 ? primaryVis : echoVis;
 
-          vAlpha = baseVis * mix(mix(0.98, 0.82, isWaitingOnSide), vFacing, flyP);
+          vAlpha = baseVis * mix(mix(1.0, 0.88, isWaitingOnSide), vFacing, flyP);
         }
       `,
       fragmentShader: /* glsl */ `
@@ -731,6 +735,7 @@ export function createPhotoMemoriesLayer(parentGroup) {
         varying float vFlyP;
         varying float vShatterP;
         varying float vGoldMix;
+        varying float vHeroCrisp;
         varying float vSpotlightBoost;
         varying float vBorderGlow;
         varying float vTwinkle;
@@ -744,44 +749,52 @@ export function createPhotoMemoriesLayer(parentGroup) {
           vec2 centered = vTileUv - 0.5;
           float dist = length(centered);
 
-          // Crisp sub-pixel photo color
-          vec3 texCol = texture2D(uAtlas, vAtlasUv).rgb;
-          vec3 dotCol = texture2D(uAtlas, vCenterAtlasUv).rgb;
-          vec3 photoCol = mix(dotCol, texCol, 0.62);
+          // FULL-RESOLUTION sub-pixel UV sampling (1024px per photo!) for crystal-clear faces, eyes & textures!
+          vec3 photoCol = texture2D(uAtlas, vAtlasUv).rgb;
           float luma = dot(photoCol, vec3(0.299, 0.587, 0.114));
 
-          // PURE PARTICLE DOT LOOK from the very first frame (big center photo is ALSO crisp luminous particles!)
-          float dotRadius = mix(0.39, 0.495, sqrt(clamp(luma * 1.12, 0.0, 1.0)));
-          float particleDisc = smoothstep(dotRadius, dotRadius * 0.46, dist);
-          float particleCore = exp(-dist * dist * 18.0);
-          float particleShape = clamp(particleDisc * 0.94 + particleCore * 0.24, 0.0, 1.0);
-          if (particleShape <= 0.015) discard;
+          // Particle shape morph:
+          // - Swirling / shattering / flying / on tree: crisp glowing micro-particle orbs
+          // - Locked BIG at center spotlight (vHeroCrisp -> 1): seamless razor-sharp HD micro-tiles with delicate particle-grain luster!
+          float dotRadius = mix(0.42, 0.50, sqrt(clamp(luma * 1.1, 0.0, 1.0)));
+          float particleDisc = smoothstep(dotRadius, dotRadius * 0.45, dist);
+          float particleCore = exp(-dist * dist * 16.0);
+          float particleShape = clamp(particleDisc * 0.94 + particleCore * 0.22, 0.0, 1.0);
 
-          // Rich, high-clarity filmic photo colors
-          vec3 contrasted = pow(max(photoCol, vec3(0.0)), vec3(0.94));
-          vec3 filmPhoto = contrasted * vec3(1.10, 1.05, 0.98);
+          // Ultra-fine luminous micro-tile texture when crisp at center (keeps subtle particle-art feel with ZERO loss of HD clarity!)
+          float squareEdge = max(abs(centered.x), abs(centered.y));
+          float crispTileMask = 1.0 - smoothstep(0.47, 0.505, squareEdge);
+          float fineMicroGrid = 0.91 + 0.09 * smoothstep(0.52, 0.08, dist);
+
+          float shapeMask = mix(particleShape, crispTileMask, vHeroCrisp);
+          if (shapeMask <= 0.015) discard;
+
+          // Clean, true-to-life filmic photo colors (zero pixelation, zero over-bloom)
+          vec3 contrasted = pow(max(photoCol, vec3(0.0)), vec3(0.96));
+          vec3 filmPhoto = contrasted * vec3(1.06, 1.02, 0.97);
           vec3 goldParticle = vec3(1.0, 0.78, 0.28) * (0.48 + luma * 0.85);
           vec3 goldPalette = vec3(0.9, 0.62, 0.18) * (0.28 + luma * 0.95);
 
-          // Opening spotlight: starts as shimmering 24K golden dust, then locks into crisp particle photograph!
-          vec3 openCol = mix(filmPhoto, goldParticle * 1.25, clamp(vGoldMix, 0.0, 1.0));
-          openCol = mix(openCol, vec3(1.0, 0.85, 0.45), vBorderGlow * 0.52);
+          // Opening spotlight: golden dust condenses into razor-sharp HD photo shimmering with subtle fine particle luster
+          vec3 openCol = mix(filmPhoto * mix(1.0, fineMicroGrid, vHeroCrisp), goldParticle * 1.25, clamp(vGoldMix, 0.0, 1.0));
+          openCol = mix(openCol, vec3(1.0, 0.86, 0.48), vBorderGlow * 0.48);
           openCol *= vSpotlightBoost;
 
-          // Settled on tree: crisp particle photograph with champagne-gold hairline frame
+          // Settled on tree: crisp HD particle photograph with champagne-gold hairline frame
           float colorMix = clamp(uVividness, 0.35, 0.98);
           vec3 settledCol = mix(goldPalette, filmPhoto, colorMix);
-          settledCol = mix(settledCol, vec3(1.0, 0.84, 0.42), vBorderGlow * 0.55);
+          settledCol = mix(settledCol, vec3(1.0, 0.84, 0.42), vBorderGlow * 0.52);
 
           vec3 col = mix(openCol, settledCol, vFlyP);
-          col *= vTwinkle;
+          // Gentle twinkle (subtler during crisp center hold so facial details never flicker)
+          col *= mix(vTwinkle, 0.96 + 0.06 * vTwinkle, vHeroCrisp);
 
           float midFlightSpark = sin(vFlyP * 3.14159265);
-          col += vec3(1.0, 0.84, 0.40) * particleCore * (0.04 + vBorderGlow * 0.22 + vCascade * 0.5 + uStarFlash * 0.22);
+          col += vec3(1.0, 0.84, 0.40) * particleCore * (mix(0.04, 0.015, vHeroCrisp) + vBorderGlow * 0.2 + vCascade * 0.5 + uStarFlash * 0.22);
           col += vec3(0.98, 0.76, 0.30) * (midFlightSpark * 0.32 + vShatterP * (1.0 - vFlyP) * 0.26);
 
-          float lumaAlpha = mix(0.84, 1.0, smoothstep(0.01, 0.16, luma));
-          float finalAlpha = particleShape * vAlpha * lumaAlpha;
+          float lumaAlpha = mix(0.88, 1.0, smoothstep(0.01, 0.14, luma));
+          float finalAlpha = shapeMask * vAlpha * mix(lumaAlpha, 1.0, vHeroCrisp);
 
           gl_FragColor = vec4(col, clamp(finalAlpha, 0.0, 1.0));
         }
