@@ -119,6 +119,12 @@ function buildSlotLayouts(photoMeta) {
   const singleBeatLength = 2.05;
   const galleryFinishTime = firstBeatStart + (photoCount - 1) * beatStep + singleBeatLength;
 
+  // Sequential photo-by-photo cascade into the Christmas tree (one by one, smooth overlapping flow!)
+  const convergeBaseStart = galleryFinishTime + 0.45;
+  const convergeStep = photoCount <= 3 ? 0.82 : photoCount === 4 ? 0.72 : photoCount <= 6 ? 0.58 : 0.46;
+  const singleConvergeTotal = 2.18; // ~0.44s shatter lead + ~1.62s spiral flight + ~0.12s per-pixel edge stagger
+  const convergeEndTime = convergeBaseStart + (photoCount - 1) * convergeStep + singleConvergeTotal;
+
   // Front-center lead angle compensating for tree assembly rotation so Photo #1 lands dead-center at star ignition
   const HERO_FRONT = Math.PI * 0.5 + 0.62;
 
@@ -247,6 +253,7 @@ function buildSlotLayouts(photoMeta) {
       photoIdx,
       aspect: meta.aspect,
       beatStart: isPrimary ? firstBeatStart + photoIdx * beatStep : -10.0,
+      convergeStart: convergeBaseStart + photoIdx * convergeStep + (isPrimary ? 0 : 0.2),
       heroW,
       heroH,
       startCenter: new THREE.Vector3(perim.x, perim.y, perim.z),
@@ -265,6 +272,8 @@ function buildSlotLayouts(photoMeta) {
   return {
     slots,
     galleryFinishTime,
+    convergeBaseStart,
+    convergeEndTime,
   };
 }
 
@@ -286,7 +295,11 @@ export function createPhotoMemoriesLayer(parentGroup) {
   let activeMaterial = null;
   let activeTexture = null;
   let hasMemories = false;
-  let galleryDuration = 0;
+  let timingInfo = {
+    galleryFinishTime: 0,
+    convergeBaseStart: 0,
+    convergeEndTime: 0,
+  };
   let memoryVividness = 0.96;
 
   function disposeCurrent() {
@@ -304,7 +317,11 @@ export function createPhotoMemoriesLayer(parentGroup) {
       activeTexture = null;
     }
     hasMemories = false;
-    galleryDuration = 0;
+    timingInfo = {
+      galleryFinishTime: 0,
+      convergeBaseStart: 0,
+      convergeEndTime: 0,
+    };
   }
 
   function setPhotos(images) {
@@ -317,8 +334,12 @@ export function createPhotoMemoriesLayer(parentGroup) {
     const { texture, photoMeta } = buildPhotoAtlas(images);
     activeTexture = texture;
 
-    const { slots, galleryFinishTime } = buildSlotLayouts(photoMeta);
-    galleryDuration = galleryFinishTime;
+    const { slots, galleryFinishTime, convergeBaseStart, convergeEndTime } = buildSlotLayouts(photoMeta);
+    timingInfo = {
+      galleryFinishTime,
+      convergeBaseStart,
+      convergeEndTime,
+    };
 
     // Ultra-fine particle resolution: 96x96 (9,216 particles/photo) for 1-2 photos, 84x84 (7,056) for 3-4 photos!
     const gridN = slots.length <= 2 ? 96 : slots.length <= 4 ? 84 : slots.length <= 6 ? 68 : 56;
@@ -474,13 +495,13 @@ export function createPhotoMemoriesLayer(parentGroup) {
           aPhotoStage[i4 + 2] = slot.isPrimary ? 1.0 : 0.0;
           aPhotoStage[i4 + 3] = Math.random(); // individual gather stagger seed
 
-          // 7. Tree flight & twinkle seeds
+          // 7. Sequential per-photo converge start time + per-pixel edge stagger (outer rim peels off first!)
           const edgeLead = Math.max(0, 1.0 - radDist * 0.65);
-          const delay = edgeLead * 0.22 + (s / Math.max(1, slots.length)) * 0.14 + Math.random() * 0.14;
-          const swirl = (1.4 + Math.random() * 1.9) * (s % 2 === 0 ? 1.0 : -0.85);
+          const perPixelConvergeStart = slot.convergeStart + edgeLead * 0.14 + Math.random() * 0.08;
+          const swirl = (1.45 + Math.random() * 1.85) * (s % 2 === 0 ? 1.0 : -0.85);
 
           aSeed[i4] = Math.random() * Math.PI * 2;
-          aSeed[i4 + 1] = delay;
+          aSeed[i4 + 1] = perPixelConvergeStart;
           aSeed[i4 + 2] = swirl;
           aSeed[i4 + 3] = targetH;
 
@@ -573,19 +594,23 @@ export function createPhotoMemoriesLayer(parentGroup) {
           float gatherSeed = aPhotoStage.w;
 
           float phase = aSeed.x;
-          float delay = aSeed.y;
+          float convergeStart = aSeed.y;
           float swirl = aSeed.z;
           float targetH = aSeed.w;
 
-          // Tree shatter & inward vortex flight (runs after all photos finish their flash-cut spotlight!)
-          float shatterP = clamp((uShatter * 1.42 - delay * 0.65) / 0.78, 0.0, 1.0);
+          // Sequential per-photo shatter & helical flight into the Christmas tree (one photo at a time!)
+          float cLocalT = uTime - convergeStart;
+          float shatterP = clamp(cLocalT / 0.68, 0.0, 1.0);
           shatterP = shatterP * shatterP * (3.0 - 2.0 * shatterP);
 
-          float rawFly = clamp((uFlyProgress * 1.54 - delay) / 0.96, 0.0, 1.0);
+          float rawFly = clamp((cLocalT - 0.42) / 1.56, 0.0, 1.0);
           float flyP = easeInOutCubic(rawFly);
 
+          // Luminous golden launch pulse right as this photo awakens to peel off into the tree
+          float launchGlow = exp(-pow((cLocalT - 0.18) * 3.8, 2.0)) * step(-0.25, cLocalT);
+
           vFlyP = flyP;
-          vShatterP = shatterP;
+          vShatterP = clamp(shatterP + launchGlow * 0.65, 0.0, 1.0);
           vBorderGlow = borderGlow;
 
           // Responsive perimeter waiting spot — scales ONLY the anchor center, keeping photo aspect ratio 100% undistorted on 9:16 & 16:9!
@@ -811,6 +836,8 @@ export function createPhotoMemoriesLayer(parentGroup) {
       slots,
       photoMeta,
       galleryFinishTime,
+      convergeBaseStart,
+      convergeEndTime,
     };
   }
 
@@ -847,7 +874,8 @@ export function createPhotoMemoriesLayer(parentGroup) {
     clearPhotos: disposeCurrent,
     setVividness,
     hasPhotos: () => hasMemories,
-    getGalleryDuration: () => galleryDuration,
+    getGalleryDuration: () => timingInfo.galleryFinishTime,
+    getTimingInfo: () => timingInfo,
     update,
   };
 }

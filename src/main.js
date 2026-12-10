@@ -221,28 +221,41 @@ resetCameraForOpening();
 // ============================================================================
 function evaluateChoreography(t) {
   const hasPhotos = photoMemoriesLayer.hasPhotos();
-  // When photos are uploaded, play the sequential flash-cut center spotlight gallery first,
-  // then seamlessly transition into the shatter -> swirling Christmas tree choreography!
-  const galleryEnd = hasPhotos ? photoMemoriesLayer.getGalleryDuration() : 0.0;
-  // Tree assembly begins right after all photos park & briefly ensemble-shatter
-  const treeShift = hasPhotos ? Math.max(0, galleryEnd - 0.45) : 0.0;
-  const tc = Math.max(0, t - treeShift);
+  const timing = hasPhotos ? photoMemoriesLayer.getTimingInfo() : null;
 
-  // Subtle golden stardust floats immediately at 0s (softly veiled during center photo spotlight,
-  // then swells to full richness as all particles converge into the Christmas tree)
-  const dustOpacity = hasPhotos
-    ? smootherstep(0.05, 0.9, t) * 0.56 + smootherstep(galleryEnd, galleryEnd + 1.6, t) * 0.44
-    : smootherstep(0.12, 1.75, t);
+  let tc = t;
+  let treeAssemble;
+  let dustOpacity;
+  let photoShatter = 0;
+
+  if (hasPhotos && timing) {
+    const { galleryFinishTime, convergeBaseStart, convergeEndTime } = timing;
+    const convergeSpan = Math.max(0.5, convergeEndTime - convergeBaseStart);
+
+    // Map sequential photo-by-photo cascade cleanly onto tree assembly [1.9 .. 5.1],
+    // then run ribbons (5.1..7.05), crown star ignition (7.0..8.0), and showcase (8.0+) in 1:1 real time!
+    if (t <= convergeBaseStart) {
+      tc = 0;
+      treeAssemble = 0;
+    } else if (t <= convergeEndTime) {
+      const frac = clamp01((t - convergeBaseStart) / convergeSpan);
+      treeAssemble = smootherstep(0.0, 1.0, frac);
+      tc = TIMELINE.ASSEMBLE_START + frac * (TIMELINE.ASSEMBLE_END - TIMELINE.ASSEMBLE_START);
+    } else {
+      treeAssemble = 1.0;
+      tc = TIMELINE.ASSEMBLE_END + (t - convergeEndTime);
+    }
+
+    dustOpacity =
+      smootherstep(0.05, 0.9, t) * 0.56 +
+      smootherstep(galleryFinishTime, convergeBaseStart + 1.4, t) * 0.44;
+    photoShatter = smootherstep(convergeBaseStart, convergeEndTime, t);
+  } else {
+    treeAssemble = smootherstep(TIMELINE.ASSEMBLE_START, TIMELINE.ASSEMBLE_END, t);
+    dustOpacity = smootherstep(0.12, 1.75, t);
+  }
 
   const photoAppear = smootherstep(0.05, 0.65, t);
-
-  // After the last photo finishes gliding to the outer perimeter, all waiting photos fracture & fly in
-  const photoShatter = hasPhotos
-    ? smootherstep(galleryEnd + 0.45, galleryEnd + 1.65, t)
-    : 0.0;
-
-  // Tree assembly: photo shards & golden particles spiral inward from all edges into the Christmas tree
-  const treeAssemble = smootherstep(TIMELINE.ASSEMBLE_START, TIMELINE.ASSEMBLE_END, tc);
 
   // Base floor halo blooms gently as the tree coalesces
   const baseHalo = smootherstep(2.4, 5.4, tc) * 0.88 + smootherstep(6.95, 7.6, tc) * 0.12;
@@ -774,11 +787,12 @@ const exportConfig = {
 };
 
 function computeExportDurationSec(extraSec = exportConfig.extraShowcaseSec) {
-  const hasPhotos = photoMemoriesLayer.hasPhotos();
-  const galleryEnd = hasPhotos ? photoMemoriesLayer.getGalleryDuration() : 0;
-  const treeShift = hasPhotos ? Math.max(0, galleryEnd - 0.45) : 0;
-  // Opening + star ignition finishes at tc = 8.2s, plus chosen showcase seconds
-  return Math.ceil(treeShift + 8.2 + extraSec);
+  if (photoMemoriesLayer.hasPhotos()) {
+    const { convergeEndTime } = photoMemoriesLayer.getTimingInfo();
+    // After sequential photo convergence ends (tc = 5.1s), ribbons + star + copy start need ~3.1s, plus showcase
+    return Math.ceil(convergeEndTime + 3.1 + extraSec);
+  }
+  return Math.ceil(8.2 + extraSec);
 }
 
 function syncExportModalSummary() {
