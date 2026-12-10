@@ -57,8 +57,6 @@ const MEMORY_PHRASES = [
 // DOM References
 // ============================================================================
 const container = document.getElementById('canvas-container');
-const topBrandEl = document.getElementById('top-brand');
-const topBrandLabelEl = document.getElementById('top-brand-label');
 const copyEl = document.getElementById('editorial-copy');
 const copyKickerEl = document.getElementById('copy-kicker');
 const copyTitleEl = document.getElementById('copy-title');
@@ -351,16 +349,6 @@ function syncCopyButtonState() {
 
 function updateEditorialTypography(t) {
   if (copyModal.classList.contains('open')) return;
-
-  topBrandLabelEl.textContent = photoMemoriesLayer.hasPhotos()
-    ? 'NOËL · LUMIÈRE DE MÉMOIRE'
-    : 'NOËL · HAUTE LUMIÈRE';
-
-  if (t >= 7.35) {
-    topBrandEl.classList.add('visible');
-  } else {
-    topBrandEl.classList.remove('visible');
-  }
 
   const copyStart = 8.1;
   if (t < copyStart) {

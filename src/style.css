@@ -82,46 +82,6 @@ body,
   mix-blend-mode: overlay;
 }
 
-/* Top haute-couture header mark */
-.top-brand {
-  position: fixed;
-  top: clamp(20px, 3.6vh, 38px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 2.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.top-brand.visible {
-  opacity: 0.78;
-}
-
-.brand-line {
-  width: clamp(22px, 4vw, 54px);
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(235, 208, 140, 0.65),
-    transparent
-  );
-}
-
-.brand-label {
-  font-family: var(--font-serif-en);
-  font-size: clamp(9px, 1.05vw, 11px);
-  letter-spacing: 0.42em;
-  text-indent: 0.42em;
-  color: rgba(242, 219, 162, 0.8);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
 /* Bottom editorial luxury typography */
 .editorial-copy {
   position: fixed;
