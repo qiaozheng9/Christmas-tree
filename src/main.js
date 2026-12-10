@@ -200,46 +200,59 @@ resetCameraForOpening();
 // ============================================================================
 // Master Choreography Timeline Evaluator
 // ============================================================================
-function evaluateChoreography(t) {
-  // 0-2s: Golden stardust emerges + (if photos uploaded) outer photos appear & slice into glowing squares
-  const dustOpacity = smootherstep(0.12, 1.75, t);
-  const photoAppear = smootherstep(0.08, 0.92, t);
-  const photoShatter = smootherstep(0.85, 2.08, t);
+function getPhotoHoldShift() {
+  // When photos are uploaded, give ~3.2s of calm, crystal-clear viewing time
+  // before the photos fracture into particles and fly into the Christmas tree.
+  return photoMemoriesLayer.hasPhotos() ? 3.2 : 0.0;
+}
 
-  // 2-5s: Photo shards & golden particles spiral inward from all edges into the Christmas tree
-  const treeAssemble = smootherstep(TIMELINE.ASSEMBLE_START, TIMELINE.ASSEMBLE_END, t);
+function evaluateChoreography(t) {
+  const shift = getPhotoHoldShift();
+  const tc = Math.max(0, t - shift); // Tree choreography clock (0-8s+ aligned after photo showcase hold)
+
+  // 0-1.1s: Golden stardust & uploaded photos emerge smoothly around the screen edges
+  const dustOpacity = smootherstep(0.12, 1.75, t);
+  const photoAppear = smootherstep(0.08, 1.05, t);
+
+  // Photos stay completely intact & crisp from ~1.05s to ~3.9s (~3s clear viewing!),
+  // then fracture gracefully into glowing micro-squares across 3.9s - 5.3s
+  const photoShatter = smootherstep(0.7 + shift, 2.1 + shift, t);
+
+  // Tree assembly: photo shards & golden particles spiral inward from all edges into the Christmas tree
+  const treeAssemble = smootherstep(TIMELINE.ASSEMBLE_START, TIMELINE.ASSEMBLE_END, tc);
 
   // Base floor halo blooms gently as the tree coalesces
-  const baseHalo = smootherstep(2.4, 5.4, t) * 0.88 + smootherstep(6.95, 7.6, t) * 0.12;
+  const baseHalo = smootherstep(2.4, 5.4, tc) * 0.88 + smootherstep(6.95, 7.6, tc) * 0.12;
 
-  // 5-7s: Golden silk spiral ribbons trace upward around the tree
-  const ribbonReveal = smootherstep(TIMELINE.RIBBON_START, TIMELINE.RIBBON_END, t);
+  // Golden silk spiral ribbons trace upward around the tree
+  const ribbonReveal = smootherstep(TIMELINE.RIBBON_START, TIMELINE.RIBBON_END, tc);
 
   // Jewelry diamond glints & base gift light-nodes
-  const glintsOpacity = smootherstep(4.2, 5.8, t);
-  const giftsOpacity = smootherstep(5.4, 7.2, t);
-  const snowOpacity = smootherstep(3.2, 6.2, t);
+  const glintsOpacity = smootherstep(4.2, 5.8, tc);
+  const giftsOpacity = smootherstep(5.4, 7.2, tc);
+  const snowOpacity = smootherstep(3.2, 6.2, tc);
 
-  // 7-8s: Crown star snaps bright ("啪" dramatic ignition!)
-  const starIgnite = smoothstep(TIMELINE.STAR_IGNITE - 0.02, TIMELINE.STAR_IGNITE + 0.11, t);
+  // Crown star snaps bright ("啪" dramatic ignition!)
+  const starIgnite = smoothstep(TIMELINE.STAR_IGNITE - 0.02, TIMELINE.STAR_IGNITE + 0.11, tc);
 
   let starFlash = 0;
   let starRingProgress = 0;
   let starBurstTime = -1;
   let starWave = -1;
 
-  if (t >= TIMELINE.STAR_IGNITE) {
-    const dt = t - TIMELINE.STAR_IGNITE;
+  if (tc >= TIMELINE.STAR_IGNITE) {
+    const dt = tc - TIMELINE.STAR_IGNITE;
     starFlash = Math.min(1.0, dt / 0.055) * Math.exp(-dt * 3.4);
     starRingProgress = clamp01(dt / 1.18);
     starBurstTime = dt;
     starWave = dt <= 1.75 ? 1.06 - (dt / 1.65) * 1.32 : -1.0;
   }
 
-  // 8s+: Steady luxury showcase state
-  const showcase = smootherstep(TIMELINE.SHOWCASE_START - 0.2, TIMELINE.SHOWCASE_START + 1.0, t);
+  // Steady luxury showcase state
+  const showcase = smootherstep(TIMELINE.SHOWCASE_START - 0.2, TIMELINE.SHOWCASE_START + 1.0, tc);
 
   return {
+    tc,
     dustOpacity,
     photoAppear,
     photoShatter,
@@ -940,7 +953,8 @@ window.addEventListener('resize', () => {
 // ============================================================================
 // Main Render Loop
 // ============================================================================
-function updateCameraChoreography(t, dt, state) {
+function updateCameraChoreography(elapsed, dt, state) {
+  const tc = state.tc;
   const nowSec = performance.now() * 0.001;
   const idleSinceInteract = nowSec - lastInteractionTime;
 
@@ -950,17 +964,17 @@ function updateCameraChoreography(t, dt, state) {
   if (!userInteracting && idleSinceInteract > 4.5) {
     const baseDist = getBaseCameraDistance();
 
-    const dollyIn = smootherstep(0.0, 5.6, t);
-    const starSettle = smootherstep(6.8, 8.4, t);
-    const breathR = Math.sin(t * 0.55) * 0.36 * state.showcase;
+    const dollyIn = smootherstep(0.0, 5.6, tc);
+    const starSettle = smootherstep(6.8, 8.4, tc);
+    const breathR = Math.sin(elapsed * 0.55) * 0.36 * state.showcase;
     const dist = baseDist * (1.2 - 0.19 * dollyIn - 0.015 * starSettle) + breathR;
 
-    const openOrbit = Math.sin(t * 0.24) * 0.14 * (1.0 - state.showcase * 0.45) * state.treeAssemble;
-    const showcaseOrbit = Math.sin((t - 8.0) * 0.19) * 0.18 * state.showcase;
+    const openOrbit = Math.sin(tc * 0.24) * 0.14 * (1.0 - state.showcase * 0.45) * state.treeAssemble;
+    const showcaseOrbit = Math.sin((tc - 8.0) * 0.19) * 0.18 * state.showcase;
     const azim = openOrbit + showcaseOrbit + pointer.smoothX * 0.12 * state.showcase;
 
-    const liftForStar = smootherstep(4.8, 7.3, t) * 0.5 - smootherstep(7.8, 9.5, t) * 0.28;
-    const breathY = Math.sin(t * 0.72) * 0.2 * state.showcase;
+    const liftForStar = smootherstep(4.8, 7.3, tc) * 0.5 - smootherstep(7.8, 9.5, tc) * 0.28;
+    const breathY = Math.sin(elapsed * 0.72) * 0.2 * state.showcase;
     const targetCamY = 0.1 + liftForStar + breathY - pointer.smoothY * 0.26 * state.showcase;
 
     const desiredPos = new THREE.Vector3(
@@ -971,7 +985,7 @@ function updateCameraChoreography(t, dt, state) {
 
     const desiredTarget = new THREE.Vector3(
       0,
-      -0.18 + smootherstep(5.0, 7.2, t) * 0.34 - smootherstep(8.0, 9.6, t) * 0.18,
+      -0.18 + smootherstep(5.0, 7.2, tc) * 0.34 - smootherstep(8.0, 9.6, tc) * 0.18,
       0
     );
 
@@ -993,11 +1007,10 @@ function animate() {
   const elapsed = forcedTime !== null ? forcedTime : nowWall - startWallTime;
   const state = evaluateChoreography(elapsed);
 
-  // Keep treeRoot steady during 0-2s photo shatter, then glide into serene rotation
-  // Slightly slower regal rotation in Photo Memory Mode so every photo particle portrait can be admired clearly
+  // Keep treeRoot steady during photo hold & shatter, then glide into serene rotation
   const targetRotSpeed = photoMemoriesLayer.hasPhotos() ? 0.095 : 0.14;
   if (forcedTime !== null) {
-    treeRotationY = Math.max(0, elapsed - 2.0) * targetRotSpeed;
+    treeRotationY = Math.max(0, state.tc - 2.0) * targetRotSpeed;
   } else {
     const rotSpeed = targetRotSpeed * state.treeAssemble;
     treeRotationY += dt * rotSpeed;
@@ -1015,7 +1028,7 @@ function animate() {
   decorationsLayer.update(elapsed, state, camera);
   snowLayer.update(elapsed, state);
 
-  updateEditorialTypography(elapsed);
+  updateEditorialTypography(state.tc);
 
   composer.render();
 }

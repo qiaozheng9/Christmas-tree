@@ -518,7 +518,7 @@ export function createPhotoMemoriesLayer(parentGroup) {
 
           vec3 startPos = vec3(
             aStartPos.x * uViewportScale.x,
-            aStartPos.y * uViewportScale.y,
+            aStartPos.y * uViewportScale.y + sin(uTime * 0.85) * 0.07 * (1.0 - flyP),
             aStartPos.z
           );
 
