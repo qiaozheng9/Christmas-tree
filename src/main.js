@@ -362,7 +362,7 @@ function updateEditorialTypography(t) {
     return;
   }
 
-  // Custom copy mode: stays steady or breathes softly with user's exact text
+  // Custom copy mode: stays steady or breathes softly with a clean dark rest between cycles
   if (customCopy) {
     renderCopyFields(customCopy);
     if (customCopy.mode === 'steady') {
@@ -374,44 +374,56 @@ function updateEditorialTypography(t) {
       return;
     }
 
-    const cycleDuration = 8.4;
+    const cycleDuration = 11.2;
     const inSlot = (t - copyStart) % cycleDuration;
-    if (inSlot < 6.4) {
+    if (inSlot < 8.1) {
       if (copyState !== 'visible') {
         copyEl.classList.remove('fading');
         copyEl.classList.add('visible');
         copyState = 'visible';
       }
-    } else if (copyState !== 'fading') {
-      copyEl.classList.remove('visible');
-      copyEl.classList.add('fading');
-      copyState = 'fading';
+    } else if (inSlot < 10.4) {
+      if (copyState !== 'fading') {
+        copyEl.classList.remove('visible');
+        copyEl.classList.add('fading');
+        copyState = 'fading';
+      }
+    } else if (copyState !== 'hidden') {
+      // Clean invisible reset pause so next entrance starts from crisp optical focus-pull
+      copyEl.classList.remove('visible', 'fading');
+      copyState = 'hidden';
     }
     return;
   }
 
-  // Default curated multi-phrase rotation
-  const cycleDuration = 8.4;
+  // Default curated multi-phrase rotation (unhurried 11.2s luxury cinema cadence:
+  // 0..8.0s staggered optical reveal & gold-foil shimmer -> 8.0..10.4s misty dissolve -> 10.4..11.2s clean invisible swap)
+  const cycleDuration = 11.2;
   const elapsedCopy = t - copyStart;
   const slot = Math.floor(elapsedCopy / cycleDuration);
   const inSlot = elapsedCopy - slot * cycleDuration;
 
-  if (slot !== lastPhraseSlot) {
-    lastPhraseSlot = slot;
-    currentPhraseIndex = slot % getActivePhrases().length;
-    applyPhrase(currentPhraseIndex);
-  }
-
-  if (inSlot < 6.1) {
+  if (inSlot < 8.0) {
+    if (slot !== lastPhraseSlot) {
+      lastPhraseSlot = slot;
+      currentPhraseIndex = slot % getActivePhrases().length;
+      applyPhrase(currentPhraseIndex);
+    }
     if (copyState !== 'visible') {
       copyEl.classList.remove('fading');
       copyEl.classList.add('visible');
       copyState = 'visible';
     }
-  } else if (copyState !== 'fading') {
-    copyEl.classList.remove('visible');
-    copyEl.classList.add('fading');
-    copyState = 'fading';
+  } else if (inSlot < 10.4) {
+    if (copyState !== 'fading') {
+      copyEl.classList.remove('visible');
+      copyEl.classList.add('fading');
+      copyState = 'fading';
+    }
+  } else if (copyState !== 'hidden') {
+    // Wait until completely dissolved before resetting optical start pose for the next phrase
+    copyEl.classList.remove('visible', 'fading');
+    copyState = 'hidden';
   }
 }
 

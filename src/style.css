@@ -82,44 +82,69 @@ body,
   mix-blend-mode: overlay;
 }
 
-/* Bottom editorial luxury typography */
+/* Bottom editorial luxury typography — Cinema Optical Focus-Pull & Gold Foil Sheen */
 .editorial-copy {
   position: fixed;
-  bottom: clamp(28px, 5.2vh, 58px);
+  bottom: clamp(20px, 3.8vh, 44px);
   left: 50%;
-  transform: translateX(-50%) translateY(10px);
+  transform: translateX(-50%);
   z-index: 10;
   text-align: center;
   pointer-events: none;
-  width: min(92vw, 680px);
+  width: min(92vw, 720px);
+}
+
+/* Whisper-thin golden divider ornament that blooms outward from center */
+.copy-ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 4px 0 8px;
   opacity: 0;
-  transition:
-    opacity 1.9s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 2.1s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 1.6s ease;
+  transform: scaleX(0.2);
   filter: blur(4px);
+  transition:
+    opacity 1.8s cubic-bezier(0.16, 1, 0.3, 1) 0.42s,
+    transform 2.2s cubic-bezier(0.16, 1, 0.3, 1) 0.42s,
+    filter 1.6s ease 0.42s;
 }
 
-.editorial-copy.visible {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-  filter: blur(0px);
+.orn-line {
+  width: clamp(32px, 6.5vw, 76px);
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(240, 208, 128, 0.58),
+    transparent
+  );
 }
 
-.editorial-copy.fading {
-  opacity: 0;
-  transform: translateX(-50%) translateY(-4px);
-  filter: blur(3px);
+.orn-star {
+  font-size: 9px;
+  line-height: 1;
+  color: rgba(252, 232, 168, 0.85);
+  text-shadow: 0 0 12px rgba(242, 202, 108, 0.75);
 }
 
 .copy-kicker {
   font-family: var(--font-serif-en), var(--font-serif-zh);
-  font-size: clamp(9px, 1.1vw, 11px);
-  letter-spacing: 0.46em;
-  text-indent: 0.46em;
-  color: rgba(214, 181, 108, 0.72);
+  font-size: clamp(9px, 1.05vw, 11px);
+  letter-spacing: 0.62em;
+  text-indent: 0.62em;
+  color: rgba(218, 186, 112, 0.74);
   margin-bottom: 8px;
   text-transform: uppercase;
+  opacity: 0;
+  transform: translateY(6px);
+  filter: blur(6px);
+  transition:
+    opacity 2.0s cubic-bezier(0.16, 1, 0.3, 1) 0.14s,
+    transform 2.2s cubic-bezier(0.16, 1, 0.3, 1) 0.14s,
+    letter-spacing 2.6s cubic-bezier(0.16, 1, 0.3, 1) 0.14s,
+    text-indent 2.6s cubic-bezier(0.16, 1, 0.3, 1) 0.14s,
+    filter 1.9s ease 0.14s;
 }
 
 .copy-kicker:empty,
@@ -128,33 +153,152 @@ body,
   display: none;
 }
 
+@keyframes goldFoilSweep {
+  0% {
+    background-position: 180% 50%;
+  }
+  100% {
+    background-position: -80% 50%;
+  }
+}
+
+@keyframes subtleLuxuryBreath {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 18px rgba(228, 184, 82, 0.18));
+  }
+  50% {
+    filter: drop-shadow(0 0 28px rgba(246, 208, 118, 0.36));
+  }
+}
+
 .copy-title {
   font-family: var(--font-serif-en), var(--font-serif-zh);
   font-weight: 400;
   font-size: clamp(20px, 3.4vw, 34px);
-  letter-spacing: 0.32em;
-  text-indent: 0.32em;
-  line-height: 1.25;
+  letter-spacing: 0.48em;
+  text-indent: 0.48em;
+  line-height: 1.28;
   background: linear-gradient(
-    180deg,
-    #fff9e8 0%,
-    #f3d997 46%,
-    #c6963d 100%
+    112deg,
+    #c69336 0%,
+    #ebd088 26%,
+    #fffdf4 48%,
+    #f3d586 64%,
+    #be8b30 100%
   );
+  background-size: 240% 100%;
+  background-position: 140% 50%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  text-shadow: 0 0 32px rgba(226, 184, 87, 0.22);
-  margin-bottom: 10px;
+  margin-bottom: 4px;
+  opacity: 0;
+  transform: scale(1.045) translateY(4px);
+  filter: blur(10px);
+  transition:
+    opacity 2.4s cubic-bezier(0.16, 1, 0.3, 1) 0.28s,
+    transform 2.7s cubic-bezier(0.16, 1, 0.3, 1) 0.28s,
+    letter-spacing 2.9s cubic-bezier(0.16, 1, 0.3, 1) 0.28s,
+    text-indent 2.9s cubic-bezier(0.16, 1, 0.3, 1) 0.28s,
+    filter 2.2s cubic-bezier(0.16, 1, 0.3, 1) 0.28s;
 }
 
 .copy-subtitle {
   font-family: var(--font-serif-zh);
   font-weight: 300;
   font-size: clamp(11px, 1.35vw, 13.5px);
-  letter-spacing: 0.36em;
-  text-indent: 0.36em;
-  color: rgba(236, 217, 174, 0.78);
+  letter-spacing: 0.44em;
+  text-indent: 0.44em;
+  color: rgba(238, 220, 178, 0.8);
+  opacity: 0;
+  transform: translateY(8px);
+  filter: blur(7px);
+  transition:
+    opacity 2.2s cubic-bezier(0.16, 1, 0.3, 1) 0.62s,
+    transform 2.4s cubic-bezier(0.16, 1, 0.3, 1) 0.62s,
+    letter-spacing 2.6s cubic-bezier(0.16, 1, 0.3, 1) 0.62s,
+    text-indent 2.6s cubic-bezier(0.16, 1, 0.3, 1) 0.62s,
+    filter 2.0s ease 0.62s;
+}
+
+/* Visible state: staggered optical focus-pull + living 24K gold foil shimmer */
+.editorial-copy.visible .copy-ornament {
+  opacity: 0.85;
+  transform: scaleX(1);
+  filter: blur(0px);
+}
+
+.editorial-copy.visible .copy-kicker {
+  opacity: 1;
+  transform: translateY(0);
+  letter-spacing: 0.44em;
+  text-indent: 0.44em;
+  filter: blur(0px);
+}
+
+.editorial-copy.visible .copy-title {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  letter-spacing: 0.32em;
+  text-indent: 0.32em;
+  filter: blur(0px);
+  animation:
+    goldFoilSweep 7.2s cubic-bezier(0.42, 0, 0.58, 1) 1.2s infinite,
+    subtleLuxuryBreath 4.8s ease-in-out 1.6s infinite;
+}
+
+.editorial-copy.visible .copy-subtitle {
+  opacity: 1;
+  transform: translateY(0);
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  filter: blur(0px);
+}
+
+/* Fading state: weightless misty dissolve in reverse stagger */
+.editorial-copy.fading .copy-subtitle {
+  opacity: 0;
+  transform: translateY(-4px);
+  filter: blur(8px);
+  transition:
+    opacity 1.6s ease 0s,
+    transform 1.8s ease 0s,
+    filter 1.6s ease 0s;
+}
+
+.editorial-copy.fading .copy-title {
+  opacity: 0;
+  transform: scale(1.025) translateY(-3px);
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+  filter: blur(10px);
+  transition:
+    opacity 1.9s ease 0.14s,
+    transform 2.0s ease 0.14s,
+    letter-spacing 2.0s ease 0.14s,
+    text-indent 2.0s ease 0.14s,
+    filter 1.8s ease 0.14s;
+}
+
+.editorial-copy.fading .copy-kicker {
+  opacity: 0;
+  transform: translateY(-4px);
+  filter: blur(6px);
+  transition:
+    opacity 1.6s ease 0.24s,
+    transform 1.8s ease 0.24s,
+    filter 1.6s ease 0.24s;
+}
+
+.editorial-copy.fading .copy-ornament {
+  opacity: 0;
+  transform: scaleX(0.28);
+  filter: blur(4px);
+  transition:
+    opacity 1.5s ease 0.28s,
+    transform 1.8s ease 0.28s,
+    filter 1.5s ease 0.28s;
 }
 
 /* Minimalist whisper-quiet corner controls */
