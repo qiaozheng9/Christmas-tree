@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>LUMIÈRE D'OR · 极奢金色粒子圣诞树</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="canvas-container" aria-label="极奢金色粒子圣诞树 3D 场景"></div>
+
+      <!-- Subtle optical vignette & atmospheric framing -->
+      <div class="cinema-vignette" aria-hidden="true"></div>
+      <div class="cinema-grain" aria-hidden="true"></div>
+
+      <!-- Top subtle luxury crest -->
+      <header class="top-brand" id="top-brand">
+        <span class="brand-line"></span>
+        <span class="brand-label" id="top-brand-label">NOËL · HAUTE LUMIÈRE</span>
+        <span class="brand-line"></span>
+      </header>
+
+      <!-- Bottom editorial luxury copy (fades in after 8s and breathes/cycles) -->
+      <footer class="editorial-copy" id="editorial-copy" aria-live="polite">
+        <p class="copy-kicker" id="copy-kicker">EDITION D'OR · 2026</p>
+        <h1 class="copy-title" id="copy-title">MERRY CHRISTMAS</h1>
+        <p class="copy-subtitle" id="copy-subtitle">星夜流金 · 静谧冬日里的璀璨仪式</p>
+      </footer>
+
+      <!-- Whisper-quiet luxury controls (toggleable with H for clean recording) -->
+      <nav class="luxury-controls" id="luxury-controls" aria-label="场景控制">
+        <button type="button" class="ctrl-btn ctrl-btn-gold" id="btn-photos" title="上传照片与星树联动 (P)">
+          <span class="ctrl-dot"></span>
+          <span id="btn-photos-label">上传照片</span>
+        </button>
+        <button type="button" class="ctrl-btn" id="btn-copy" title="自定义底部文字 (T)">
+          <span id="btn-copy-label">文案</span>
+        </button>
+        <button type="button" class="ctrl-btn" id="btn-replay" title="重播完整开场动画 (R)">
+          <span>重播</span>
+        </button>
+        <button type="button" class="ctrl-btn" id="btn-aspect" title="切换 9:16 竖屏取景框 (V)">
+          <span>9:16</span>
+        </button>
+        <button type="button" class="ctrl-btn" id="btn-pure" title="纯净录制模式，按 H 恢复界面 (H)">
+          <span>纯净</span>
+        </button>
+      </nav>
+
+      <!-- Luxury Photo Memory Upload Modal -->
+      <div class="memory-modal-backdrop" id="memory-modal" aria-hidden="true" role="dialog" aria-label="上传回忆照片">
+        <div class="memory-modal">
+          <button type="button" class="modal-close" id="btn-modal-close" aria-label="关闭">×</button>
+
+          <div class="modal-header">
+            <p class="modal-kicker">LUMIÈRE DE MÉMOIRE</p>
+            <h2 class="modal-title">将回忆吸进星光，长成一棵树</h2>
+            <p class="modal-desc">上传 1–9 张照片，照片将被切碎为鎏金光粒从四周飞入，并在树体局部隐约保留回忆的色彩与纹理</p>
+          </div>
+
+          <label class="upload-dropzone" id="upload-dropzone" for="photo-file-input">
+            <input type="file" id="photo-file-input" accept="image/*" multiple hidden />
+            <span class="dropzone-star" aria-hidden="true">✦</span>
+            <span class="dropzone-main">点击选择照片，或直接拖拽图片到此处</span>
+            <span class="dropzone-sub">支持 JPG / PNG / WebP · 建议 3–6 张氛围照片效果最佳</span>
+          </label>
+
+          <div class="thumb-grid" id="thumb-grid" aria-label="已选照片列表"></div>
+
+          <div class="modal-options">
+            <span class="opt-label">树内显影质感</span>
+            <div class="opt-pills" role="radiogroup" aria-label="树内显影质感">
+              <button type="button" class="opt-pill active" data-vividness="0.96">超清星粒</button>
+              <button type="button" class="opt-pill" data-vividness="0.72">柔和鎏金</button>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-ghost" id="btn-clear-photos" hidden>恢复纯金模式</button>
+            <button type="button" class="btn-primary-gold" id="btn-launch-memories" disabled>
+              <span>化作星树 · 开启仪式</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Luxury Custom Bottom Copy Modal -->
+      <div class="memory-modal-backdrop" id="copy-modal" aria-hidden="true" role="dialog" aria-label="自定义底部文案">
+        <div class="memory-modal copy-modal">
+          <button type="button" class="modal-close" id="btn-copy-modal-close" aria-label="关闭">×</button>
+
+          <div class="modal-header">
+            <p class="modal-kicker">EDITION PERSONNELLE</p>
+            <h2 class="modal-title">自定义底部仪式文案</h2>
+            <p class="modal-desc">输入你的专属祝福、落款或日期，任意留空的行会自动隐藏；设置会自动保存</p>
+          </div>
+
+          <div class="copy-presets" aria-label="灵感预设">
+            <button type="button" class="preset-chip" data-kicker="EDITION D'OR · 2026" data-title="MERRY CHRISTMAS" data-subtitle="星夜流金 · 静谧冬日里的璀璨仪式">高定圣诞</button>
+            <button type="button" class="preset-chip" data-kicker="TO MY BELOVED · 2026" data-title="LOVE IN STARLIGHT" data-subtitle="愿今夜的星光与你，岁岁常相伴">致最爱的人</button>
+            <button type="button" class="preset-chip" data-kicker="WINTER NOCTURNE" data-title="平安喜乐 · 万事胜意" data-subtitle="每一帧回忆，都化作今夜的星光">中文寄语</button>
+          </div>
+
+          <form class="copy-form" id="copy-form">
+            <div class="field-group">
+              <label class="field-label" for="input-copy-kicker">上方小字（选填）</label>
+              <input type="text" id="input-copy-kicker" class="luxury-input" maxlength="48" placeholder="例如：EDITION D'OR · 2026" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="input-copy-title">主标题（中英文皆可）</label>
+              <input type="text" id="input-copy-title" class="luxury-input" maxlength="42" placeholder="例如：MERRY CHRISTMAS 或 圣诞快乐" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="input-copy-subtitle">底部副标题（选填）</label>
+              <input type="text" id="input-copy-subtitle" class="luxury-input" maxlength="80" placeholder="例如：愿今夜星芒点亮，岁末皆成华章" />
+            </div>
+
+            <div class="modal-options">
+              <span class="opt-label">展示动效</span>
+              <div class="opt-pills" role="radiogroup" aria-label="文案展示动效">
+                <button type="button" class="copy-mode-pill active" data-copy-mode="steady">常驻清晰</button>
+                <button type="button" class="copy-mode-pill" data-copy-mode="breathe">呼吸淡入淡出</button>
+              </div>
+            </div>
+
+            <div class="modal-actions">
+              <button type="button" class="btn-ghost" id="btn-reset-copy">恢复默认轮播</button>
+              <button type="submit" class="btn-primary-gold" id="btn-save-copy">
+                <span>保存并应用文案</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Full-window drag-and-drop luxury overlay -->
+      <div class="global-drop-veil" id="global-drop-veil" aria-hidden="true">
+        <div class="drop-veil-inner">
+          <span class="drop-veil-star">✦</span>
+          <p class="drop-veil-title">松开即可将回忆注入星光</p>
+          <p class="drop-veil-sub">照片将切碎飞入，汇聚为金色粒子圣诞树</p>
+        </div>
+      </div>
+
+      <!-- Optional 9:16 Xiaohongshu composition guide frame -->
+      <div class="aspect-frame" id="aspect-frame" aria-hidden="true"></div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
