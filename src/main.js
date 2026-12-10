@@ -325,7 +325,11 @@ function loadSavedCustomCopy() {
     const raw = localStorage.getItem(CUSTOM_COPY_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed && (parsed.kicker || parsed.title || parsed.subtitle)) {
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      ('kicker' in parsed || 'title' in parsed || 'subtitle' in parsed)
+    ) {
       return {
         kicker: String(parsed.kicker || ''),
         title: String(parsed.title || ''),
@@ -356,9 +360,14 @@ function getActivePhrases() {
 }
 
 function renderCopyFields({ kicker = '', title = '', subtitle = '' }) {
-  copyKickerEl.textContent = kicker;
-  copyTitleEl.textContent = title;
-  copySubtitleEl.textContent = subtitle;
+  const k = kicker.trim();
+  const ti = title.trim();
+  const sub = subtitle.trim();
+  const isAllEmpty = !k && !ti && !sub;
+  copyEl.classList.toggle('is-empty', isAllEmpty);
+  copyKickerEl.textContent = k;
+  copyTitleEl.textContent = ti;
+  copySubtitleEl.textContent = sub;
 }
 
 function applyPhrase(index) {
@@ -373,8 +382,9 @@ function applyPhrase(index) {
 
 function syncCopyButtonState() {
   if (customCopy) {
+    const isBlank = !customCopy.kicker && !customCopy.title && !customCopy.subtitle;
     btnCopy.classList.add('active');
-    btnCopyLabel.textContent = '文案 · 已定';
+    btnCopyLabel.textContent = isBlank ? '文案 · 无字' : '文案 · 已定';
   } else {
     btnCopy.classList.remove('active');
     btnCopyLabel.textContent = '文案';
@@ -511,15 +521,25 @@ function syncPhotoUI() {
   }
 }
 
+function syncControlsEnabled() {
+  const anyModalOpen =
+    memoryModal.classList.contains('open') ||
+    copyModal.classList.contains('open') ||
+    exportModal.classList.contains('open');
+  controls.enabled = !anyModalOpen;
+}
+
 function openMemoryModal() {
   syncPhotoUI();
   memoryModal.classList.add('open');
   memoryModal.setAttribute('aria-hidden', 'false');
+  syncControlsEnabled();
 }
 
 function closeMemoryModal() {
   memoryModal.classList.remove('open');
   memoryModal.setAttribute('aria-hidden', 'true');
+  syncControlsEnabled();
 }
 
 async function ingestImageFiles(fileList, autoLaunch = false) {
@@ -702,31 +722,48 @@ function openCopyModal() {
   syncCopyModePills(customCopy?.mode || 'steady');
   copyModal.classList.add('open');
   copyModal.setAttribute('aria-hidden', 'false');
+  syncControlsEnabled();
   setTimeout(() => inputCopyTitle.focus(), 60);
 }
 
 function closeCopyModal() {
   copyModal.classList.remove('open');
   copyModal.setAttribute('aria-hidden', 'true');
+  syncControlsEnabled();
   applyPhrase(currentPhraseIndex);
 }
 
 function applyLiveCopyPreview() {
   renderCopyFields({
-    kicker: inputCopyKicker.value.trim(),
-    title: inputCopyTitle.value.trim(),
-    subtitle: inputCopySubtitle.value.trim(),
+    kicker: inputCopyKicker.value,
+    title: inputCopyTitle.value,
+    subtitle: inputCopySubtitle.value,
   });
 }
 
 btnCopy.addEventListener('click', openCopyModal);
 btnCopyModalClose.addEventListener('click', closeCopyModal);
+
+let copyBackdropPointerDown = false;
+copyModal.addEventListener('pointerdown', (e) => {
+  copyBackdropPointerDown = e.target === copyModal;
+});
 copyModal.addEventListener('click', (e) => {
-  if (e.target === copyModal) closeCopyModal();
+  if (e.target === copyModal && copyBackdropPointerDown) {
+    closeCopyModal();
+  }
+  copyBackdropPointerDown = false;
 });
 
 [inputCopyKicker, inputCopyTitle, inputCopySubtitle].forEach((input) => {
   input.addEventListener('input', applyLiveCopyPreview);
+  // Guarantee clicking/tapping back into any input always restores caret cleanly
+  input.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    if (document.activeElement !== input) {
+      input.focus();
+    }
+  });
 });
 
 copyModePills.forEach((pill) => {
@@ -750,13 +787,9 @@ copyForm.addEventListener('submit', (e) => {
   const title = inputCopyTitle.value.trim();
   const subtitle = inputCopySubtitle.value.trim();
 
-  if (!kicker && !title && !subtitle) {
-    customCopy = null;
-    saveCustomCopyToStorage(null);
-  } else {
-    customCopy = { kicker, title, subtitle, mode: draftCopyMode };
-    saveCustomCopyToStorage(customCopy);
-  }
+  // Always save user's exact fields — including completely empty ("无文字")!
+  customCopy = { kicker, title, subtitle, mode: draftCopyMode };
+  saveCustomCopyToStorage(customCopy);
 
   lastPhraseSlot = -1;
   syncCopyButtonState();
@@ -814,12 +847,14 @@ function openExportModal() {
   syncExportModalSummary();
   exportModal.classList.add('open');
   exportModal.setAttribute('aria-hidden', 'false');
+  syncControlsEnabled();
 }
 
 function closeExportModal() {
   if (isExporting) return;
   exportModal.classList.remove('open');
   exportModal.setAttribute('aria-hidden', 'true');
+  syncControlsEnabled();
 }
 
 exportAspectPills.forEach((pill) => {

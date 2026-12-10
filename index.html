@@ -93,29 +93,30 @@
           <div class="modal-header">
             <p class="modal-kicker">EDITION PERSONNELLE</p>
             <h2 class="modal-title">自定义底部仪式文案</h2>
-            <p class="modal-desc">输入你的专属祝福、落款或日期，任意留空的行会自动隐藏；设置会自动保存</p>
+            <p class="modal-desc">输入你的专属祝福、落款或日期，任意留空的行会自动隐藏；全部留空则不显示底部文字</p>
           </div>
 
           <div class="copy-presets" aria-label="灵感预设">
             <button type="button" class="preset-chip" data-kicker="EDITION D'OR · 2026" data-title="MERRY CHRISTMAS" data-subtitle="星夜流金 · 静谧冬日里的璀璨仪式">高定圣诞</button>
             <button type="button" class="preset-chip" data-kicker="TO MY BELOVED · 2026" data-title="LOVE IN STARLIGHT" data-subtitle="愿今夜的星光与你，岁岁常相伴">致最爱的人</button>
             <button type="button" class="preset-chip" data-kicker="WINTER NOCTURNE" data-title="平安喜乐 · 万事胜意" data-subtitle="每一帧回忆，都化作今夜的星光">中文寄语</button>
+            <button type="button" class="preset-chip preset-chip-clear" data-kicker="" data-title="" data-subtitle="">无文字（清空）</button>
           </div>
 
-          <form class="copy-form" id="copy-form">
+          <form class="copy-form" id="copy-form" autocomplete="off">
             <div class="field-group">
-              <label class="field-label" for="input-copy-kicker">上方小字（选填）</label>
-              <input type="text" id="input-copy-kicker" class="luxury-input" maxlength="48" placeholder="例如：EDITION D'OR · 2026" />
+              <label class="field-label" for="input-copy-kicker">上方小字（可留空）</label>
+              <input type="text" id="input-copy-kicker" class="luxury-input" maxlength="48" placeholder="留空则不显示" />
             </div>
 
             <div class="field-group">
-              <label class="field-label" for="input-copy-title">主标题（中英文皆可）</label>
-              <input type="text" id="input-copy-title" class="luxury-input" maxlength="42" placeholder="例如：MERRY CHRISTMAS 或 圣诞快乐" />
+              <label class="field-label" for="input-copy-title">主标题（中英文皆可，可留空）</label>
+              <input type="text" id="input-copy-title" class="luxury-input" maxlength="42" placeholder="留空则不显示" />
             </div>
 
             <div class="field-group">
-              <label class="field-label" for="input-copy-subtitle">底部副标题（选填）</label>
-              <input type="text" id="input-copy-subtitle" class="luxury-input" maxlength="80" placeholder="例如：愿今夜星芒点亮，岁末皆成华章" />
+              <label class="field-label" for="input-copy-subtitle">底部副标题（可留空）</label>
+              <input type="text" id="input-copy-subtitle" class="luxury-input" maxlength="80" placeholder="留空则不显示" />
             </div>
 
             <div class="modal-options">
