@@ -200,23 +200,27 @@ resetCameraForOpening();
 // ============================================================================
 // Master Choreography Timeline Evaluator
 // ============================================================================
-function getPhotoHoldShift() {
-  // When photos are uploaded, give ~3.2s of calm, crystal-clear viewing time
-  // before the photos fracture into particles and fly into the Christmas tree.
-  return photoMemoriesLayer.hasPhotos() ? 3.2 : 0.0;
-}
-
 function evaluateChoreography(t) {
-  const shift = getPhotoHoldShift();
-  const tc = Math.max(0, t - shift); // Tree choreography clock (0-8s+ aligned after photo showcase hold)
+  const hasPhotos = photoMemoriesLayer.hasPhotos();
+  // When photos are uploaded, play the sequential flash-cut center spotlight gallery first,
+  // then seamlessly transition into the shatter -> swirling Christmas tree choreography!
+  const galleryEnd = hasPhotos ? photoMemoriesLayer.getGalleryDuration() : 0.0;
+  // Tree assembly begins right after all photos park & briefly ensemble-shatter
+  const treeShift = hasPhotos ? Math.max(0, galleryEnd - 0.45) : 0.0;
+  const tc = Math.max(0, t - treeShift);
 
-  // 0-1.1s: Golden stardust & uploaded photos emerge smoothly around the screen edges
-  const dustOpacity = smootherstep(0.12, 1.75, t);
-  const photoAppear = smootherstep(0.08, 1.05, t);
+  // Subtle golden stardust floats immediately at 0s (softly veiled during center photo spotlight,
+  // then swells to full richness as all particles converge into the Christmas tree)
+  const dustOpacity = hasPhotos
+    ? smootherstep(0.05, 0.9, t) * 0.56 + smootherstep(galleryEnd, galleryEnd + 1.6, t) * 0.44
+    : smootherstep(0.12, 1.75, t);
 
-  // Photos stay completely intact & crisp from ~1.05s to ~3.9s (~3s clear viewing!),
-  // then fracture gracefully into glowing micro-squares across 3.9s - 5.3s
-  const photoShatter = smootherstep(0.7 + shift, 2.1 + shift, t);
+  const photoAppear = smootherstep(0.05, 0.65, t);
+
+  // After the last photo finishes gliding to the outer perimeter, all waiting photos fracture & fly in
+  const photoShatter = hasPhotos
+    ? smootherstep(galleryEnd + 0.45, galleryEnd + 1.65, t)
+    : 0.0;
 
   // Tree assembly: photo shards & golden particles spiral inward from all edges into the Christmas tree
   const treeAssemble = smootherstep(TIMELINE.ASSEMBLE_START, TIMELINE.ASSEMBLE_END, tc);
