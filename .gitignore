@@ -4,12 +4,14 @@ node_modules/
 # Build output (run `npm run build` to generate standalone dist/index.html)
 dist/
 
-# Protect personal test photos placed in project root from accidental upload
+# Protect personal test photos and exported videos placed in project root from accidental upload
 /*.jpg
 /*.jpeg
 /*.png
 /*.webp
 /*.gif
+/*.mp4
+/*.webm
 
 # Logs & OS junk
 *.log
