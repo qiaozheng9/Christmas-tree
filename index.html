@@ -200,6 +200,62 @@
         </div>
       </div>
 
+      <!-- Luxury WeChat Official Account Unlock Gate Modal -->
+      <div class="memory-modal-backdrop" id="gate-modal" aria-hidden="true" role="dialog" aria-label="关注公众号解锁专属功能">
+        <div class="memory-modal gate-modal">
+          <button type="button" class="modal-close" id="btn-gate-modal-close" aria-label="关闭">×</button>
+
+          <div class="modal-header gate-header">
+            <p class="modal-kicker">VIP ACCESS · 免费解锁</p>
+            <h2 class="modal-title">关注公众号 · 解锁专属定制</h2>
+            <p class="modal-desc" id="gate-context-desc">解锁后即可上传照片化作流沙星树、定制底部文案并导出高清 MP4</p>
+          </div>
+
+          <div class="gate-qr-section">
+            <div class="gate-qr-card">
+              <img
+                id="gate-qr-img"
+                class="gate-qr-img"
+                src="./wechat-qr.png"
+                alt="微信公众号二维码"
+              />
+              <div class="gate-qr-placeholder" id="gate-qr-placeholder" hidden>
+                <span class="qr-ph-star">✦</span>
+                <span class="qr-ph-title">公众号二维码位置</span>
+                <span class="qr-ph-sub">将二维码命名为 wechat-qr.png<br />放到 public/ 或网站根目录</span>
+              </div>
+            </div>
+
+            <ol class="gate-steps">
+              <li>
+                <span class="step-num">1</span>
+                <span>微信扫码关注公众号 <strong id="gate-account-name">「你的公众号名称」</strong></span>
+              </li>
+              <li>
+                <span class="step-num">2</span>
+                <span>发送关键词 <strong class="gate-keyword" id="gate-reply-keyword">圣诞树</strong> 免费获取解锁口令</span>
+              </li>
+            </ol>
+          </div>
+
+          <form class="gate-form" id="gate-form" autocomplete="off">
+            <div class="gate-input-row">
+              <input
+                type="text"
+                id="input-gate-code"
+                class="luxury-input gate-input"
+                maxlength="32"
+                placeholder="请输入公众号回复的解锁口令"
+              />
+              <button type="submit" class="btn-primary-gold gate-submit-btn" id="btn-gate-submit">
+                <span>立即解锁</span>
+              </button>
+            </div>
+            <p class="gate-error" id="gate-error" hidden></p>
+          </form>
+        </div>
+      </div>
+
       <!-- Full-window drag-and-drop luxury overlay -->
       <div class="global-drop-veil" id="global-drop-veil" aria-hidden="true">
         <div class="drop-veil-inner">

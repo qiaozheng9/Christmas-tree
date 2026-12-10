@@ -904,6 +904,194 @@ body.pure-mode .luxury-controls {
   line-height: 1.5;
 }
 
+/* WeChat Official Account Unlock Gate Modal */
+.gate-modal {
+  width: min(94vw, 460px);
+  padding: 28px 26px 24px;
+}
+
+.gate-header {
+  margin-bottom: 16px;
+}
+
+.gate-qr-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.gate-qr-card {
+  width: 176px;
+  height: 176px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #fcf8ee;
+  border: 1px solid rgba(242, 210, 128, 0.72);
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.52),
+    0 0 26px rgba(232, 186, 82, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.gate-qr-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  border-radius: 6px;
+}
+
+.gate-qr-img[hidden] {
+  display: none;
+}
+
+.gate-qr-placeholder {
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  border: 1px dashed rgba(154, 114, 34, 0.55);
+  background: rgba(240, 224, 182, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  padding: 10px;
+  color: #5e4416;
+}
+
+.gate-qr-placeholder[hidden] {
+  display: none;
+}
+
+.qr-ph-star {
+  font-size: 18px;
+  color: #b78422;
+}
+
+.qr-ph-title {
+  font-family: var(--font-serif-zh);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.qr-ph-sub {
+  font-family: var(--font-serif-zh);
+  font-size: 10px;
+  line-height: 1.5;
+  color: rgba(94, 68, 22, 0.78);
+}
+
+.gate-steps {
+  list-style: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(228, 194, 114, 0.18);
+  background: rgba(7, 24, 17, 0.56);
+}
+
+.gate-steps li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-serif-zh);
+  font-size: 12.5px;
+  letter-spacing: 0.05em;
+  color: rgba(238, 222, 184, 0.88);
+}
+
+.step-num {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(236, 192, 92, 0.34), rgba(176, 128, 36, 0.45));
+  border: 1px solid rgba(246, 214, 134, 0.5);
+  color: #fff6de;
+  font-family: var(--font-serif-en);
+  font-size: 10.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gate-steps strong {
+  color: #fae09a;
+  font-weight: 600;
+}
+
+.gate-keyword {
+  display: inline-block;
+  padding: 1px 8px;
+  margin: 0 2px;
+  border-radius: 4px;
+  border: 1px solid rgba(246, 214, 134, 0.45);
+  background: rgba(218, 172, 68, 0.16);
+  color: #fff6dc;
+}
+
+.gate-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.gate-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.gate-input {
+  flex: 1;
+  min-width: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+.gate-submit-btn {
+  flex: none;
+  padding: 10px 18px;
+  white-space: nowrap;
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+}
+
+.gate-error {
+  font-family: var(--font-serif-zh);
+  font-size: 11.5px;
+  letter-spacing: 0.05em;
+  color: #f49b8d;
+  text-align: center;
+  line-height: 1.5;
+}
+
+@keyframes gateShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  45% { transform: translateX(6px); }
+  70% { transform: translateX(-4px); }
+  85% { transform: translateX(4px); }
+}
+
+.gate-input.shake {
+  animation: gateShake 0.36s ease;
+  border-color: rgba(244, 146, 130, 0.85);
+}
+
 /* Full-screen drag-over veil */
 .global-drop-veil {
   position: fixed;

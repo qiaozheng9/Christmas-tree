@@ -14,6 +14,8 @@ import { createDecorationsLayer } from './scene/decorations.js';
 import { createSnowAtmosphereLayer } from './scene/atmosphere.js';
 import { createPhotoMemoriesLayer, loadImageFromFile } from './scene/photoMemories.js';
 import { exportAnimationToMp4, triggerVideoDownload } from './export/videoExporter.js';
+import { WECHAT_GATE_CONFIG } from './config/gateConfig.js';
+import { isGateUnlocked, verifyAndStoreGateCode } from './ui/accessGate.js';
 
 // ============================================================================
 // Curated Haute-Luxury Editorial Copy Phrases
@@ -111,6 +113,17 @@ const exportSubEl = document.getElementById('export-sub');
 const exportErrorEl = document.getElementById('export-error');
 const btnStartExport = document.getElementById('btn-start-export');
 const btnCancelExport = document.getElementById('btn-cancel-export');
+
+const gateModal = document.getElementById('gate-modal');
+const btnGateModalClose = document.getElementById('btn-gate-modal-close');
+const gateContextDescEl = document.getElementById('gate-context-desc');
+const gateQrImg = document.getElementById('gate-qr-img');
+const gateQrPlaceholder = document.getElementById('gate-qr-placeholder');
+const gateAccountNameEl = document.getElementById('gate-account-name');
+const gateReplyKeywordEl = document.getElementById('gate-reply-keyword');
+const gateForm = document.getElementById('gate-form');
+const inputGateCode = document.getElementById('input-gate-code');
+const gateErrorEl = document.getElementById('gate-error');
 
 // ============================================================================
 // Renderer, Scene, Camera & Post-Processing Setup
@@ -525,7 +538,8 @@ function syncControlsEnabled() {
   const anyModalOpen =
     memoryModal.classList.contains('open') ||
     copyModal.classList.contains('open') ||
-    exportModal.classList.contains('open');
+    exportModal.classList.contains('open') ||
+    gateModal.classList.contains('open');
   controls.enabled = !anyModalOpen;
 }
 
@@ -586,7 +600,9 @@ function clearAllMemories() {
   replayChoreography();
 }
 
-btnPhotos.addEventListener('click', openMemoryModal);
+btnPhotos.addEventListener('click', () => {
+  requireWechatUnlock('解锁后即可上传照片，体验流沙星树联动特效', openMemoryModal);
+});
 btnModalClose.addEventListener('click', closeMemoryModal);
 memoryModal.addEventListener('click', (e) => {
   if (e.target === memoryModal) closeMemoryModal();
@@ -653,8 +669,11 @@ window.addEventListener('drop', (e) => {
   globalDragDepth = 0;
   globalDropVeil.classList.remove('active');
   if (e.target instanceof Node && uploadDropzone.contains(e.target)) return;
+  const droppedFiles = Array.from(e.dataTransfer.files);
   const isModalOpen = memoryModal.classList.contains('open');
-  ingestImageFiles(e.dataTransfer.files, !isModalOpen);
+  requireWechatUnlock('关注公众号解锁后，即可将照片注入星光长成圣诞树', () => {
+    ingestImageFiles(droppedFiles, !isModalOpen);
+  });
 });
 
 // Memory vividness selector
@@ -741,7 +760,9 @@ function applyLiveCopyPreview() {
   });
 }
 
-btnCopy.addEventListener('click', openCopyModal);
+btnCopy.addEventListener('click', () => {
+  requireWechatUnlock('解锁后即可自定义底部仪式文案与专属落款', openCopyModal);
+});
 btnCopyModalClose.addEventListener('click', closeCopyModal);
 
 let copyBackdropPointerDown = false;
@@ -1047,7 +1068,9 @@ async function runMp4Export(overrides = null) {
   }
 }
 
-btnExport.addEventListener('click', openExportModal);
+btnExport.addEventListener('click', () => {
+  requireWechatUnlock('解锁后即可一键导出 9:16 / 16:9 高清 H.264 MP4 视频', openExportModal);
+});
 btnExportModalClose.addEventListener('click', closeExportModal);
 exportModal.addEventListener('click', (e) => {
   if (e.target === exportModal) closeExportModal();
@@ -1061,10 +1084,126 @@ btnCancelExport.addEventListener('click', () => {
   }
 });
 
+// ============================================================================
+// WeChat Official Account Keyword-Code Access Gate Controller
+// ============================================================================
+let pendingGateAction = null;
+
+function initWechatGateUI() {
+  gateAccountNameEl.textContent = `「${WECHAT_GATE_CONFIG.accountName}」`;
+  gateReplyKeywordEl.textContent = WECHAT_GATE_CONFIG.replyKeyword;
+  gateQrImg.src = WECHAT_GATE_CONFIG.qrCodeUrl;
+
+  const showPlaceholder = () => {
+    gateQrImg.hidden = true;
+    gateQrPlaceholder.hidden = false;
+  };
+  const showQrImg = () => {
+    gateQrImg.hidden = false;
+    gateQrPlaceholder.hidden = true;
+  };
+
+  gateQrImg.addEventListener('error', showPlaceholder);
+  gateQrImg.addEventListener('load', () => {
+    if (gateQrImg.naturalWidth > 0) showQrImg();
+    else showPlaceholder();
+  });
+  if (gateQrImg.complete && gateQrImg.naturalWidth === 0) {
+    showPlaceholder();
+  }
+}
+
+initWechatGateUI();
+
+function openGateModal(contextDesc, onUnlocked) {
+  pendingGateAction = typeof onUnlocked === 'function' ? onUnlocked : null;
+  if (contextDesc) {
+    gateContextDescEl.textContent = contextDesc;
+  }
+  gateErrorEl.hidden = true;
+  gateErrorEl.textContent = '';
+  inputGateCode.value = '';
+  inputGateCode.classList.remove('shake');
+  gateModal.classList.add('open');
+  gateModal.setAttribute('aria-hidden', 'false');
+  syncControlsEnabled();
+  setTimeout(() => inputGateCode.focus(), 60);
+}
+
+function closeGateModal(clearPending = true) {
+  gateModal.classList.remove('open');
+  gateModal.setAttribute('aria-hidden', 'true');
+  if (clearPending) pendingGateAction = null;
+  syncControlsEnabled();
+}
+
+function requireWechatUnlock(contextDesc, onUnlocked) {
+  if (isGateUnlocked()) {
+    onUnlocked();
+    return;
+  }
+  openGateModal(contextDesc, onUnlocked);
+}
+
+btnGateModalClose.addEventListener('click', () => closeGateModal(true));
+
+let gateBackdropPointerDown = false;
+gateModal.addEventListener('pointerdown', (e) => {
+  gateBackdropPointerDown = e.target === gateModal;
+});
+gateModal.addEventListener('click', (e) => {
+  if (e.target === gateModal && gateBackdropPointerDown) {
+    closeGateModal(true);
+  }
+  gateBackdropPointerDown = false;
+});
+
+inputGateCode.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  if (document.activeElement !== inputGateCode) {
+    inputGateCode.focus();
+  }
+});
+
+gateForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const code = inputGateCode.value.trim();
+  if (!code) {
+    gateErrorEl.textContent = `请先关注公众号回复「${WECHAT_GATE_CONFIG.replyKeyword}」获取解锁口令`;
+    gateErrorEl.hidden = false;
+    inputGateCode.classList.remove('shake');
+    void inputGateCode.offsetWidth;
+    inputGateCode.classList.add('shake');
+    inputGateCode.focus();
+    return;
+  }
+
+  if (verifyAndStoreGateCode(code)) {
+    const nextAction = pendingGateAction;
+    pendingGateAction = null;
+    closeGateModal(false);
+    if (nextAction) {
+      nextAction();
+    }
+  } else {
+    gateErrorEl.textContent = `口令不正确，请在公众号「${WECHAT_GATE_CONFIG.accountName}」回复「${WECHAT_GATE_CONFIG.replyKeyword}」核对最新口令`;
+    gateErrorEl.hidden = false;
+    inputGateCode.classList.remove('shake');
+    void inputGateCode.offsetWidth;
+    inputGateCode.classList.add('shake');
+    inputGateCode.focus();
+    inputGateCode.select();
+  }
+});
+
 window.__testExportMp4 = (opts) => runMp4Export({ ...opts, skipDownload: true });
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (gateModal.classList.contains('open')) {
+      closeGateModal(true);
+      return;
+    }
     if (exportModal.classList.contains('open')) {
       closeExportModal();
       return;
@@ -1077,11 +1216,16 @@ window.addEventListener('keydown', (e) => {
       closeMemoryModal();
       return;
     }
+    if (document.body.classList.contains('pure-mode')) {
+      togglePureMode();
+      return;
+    }
   }
   if (
     memoryModal.classList.contains('open') ||
     copyModal.classList.contains('open') ||
     exportModal.classList.contains('open') ||
+    gateModal.classList.contains('open') ||
     (e.target instanceof Element && e.target.closest('input, textarea'))
   ) {
     return;
@@ -1095,11 +1239,11 @@ window.addEventListener('keydown', (e) => {
     const active = aspectFrameEl.classList.toggle('active');
     btnAspect.classList.toggle('active', active);
   } else if (e.key === 'p' || e.key === 'P') {
-    openMemoryModal();
+    requireWechatUnlock('解锁后即可上传照片，体验流沙星树联动特效', openMemoryModal);
   } else if (e.key === 't' || e.key === 'T') {
-    openCopyModal();
+    requireWechatUnlock('解锁后即可自定义底部仪式文案与专属落款', openCopyModal);
   } else if (e.key === 'e' || e.key === 'E') {
-    openExportModal();
+    requireWechatUnlock('解锁后即可一键导出 9:16 / 16:9 高清 H.264 MP4 视频', openExportModal);
   }
 });
 
