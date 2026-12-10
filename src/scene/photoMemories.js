@@ -119,11 +119,13 @@ function buildSlotLayouts(photoMeta) {
   const singleBeatLength = 2.05;
   const galleryFinishTime = firstBeatStart + (photoCount - 1) * beatStep + singleBeatLength;
 
-  // Sequential photo-by-photo cascade into the Christmas tree (one by one, smooth overlapping flow!)
+  // Simultaneous flowing-sand erosion ("流沙"):
+  // ALL waiting photos begin eroding at the exact same moment, pouring silky sand-grain rivers
+  // from their inner edges smoothly across to their outer edges straight into the growing Christmas tree!
   const convergeBaseStart = galleryFinishTime + 0.45;
-  const convergeStep = photoCount <= 3 ? 0.82 : photoCount === 4 ? 0.72 : photoCount <= 6 ? 0.58 : 0.46;
-  const singleConvergeTotal = 2.18; // ~0.44s shatter lead + ~1.62s spiral flight + ~0.12s per-pixel edge stagger
-  const convergeEndTime = convergeBaseStart + (photoCount - 1) * convergeStep + singleConvergeTotal;
+  const erosionSweepDur = 2.45; // Duration for the sand erosion wave to sweep across each photo
+  const grainFlightDur = 1.72;  // Smooth laminar flight duration of each detached sand grain into the tree
+  const convergeEndTime = convergeBaseStart + erosionSweepDur + grainFlightDur;
 
   // Front-center lead angle compensating for tree assembly rotation so Photo #1 lands dead-center at star ignition
   const HERO_FRONT = Math.PI * 0.5 + 0.62;
@@ -253,7 +255,9 @@ function buildSlotLayouts(photoMeta) {
       photoIdx,
       aspect: meta.aspect,
       beatStart: isPrimary ? firstBeatStart + photoIdx * beatStep : -10.0,
-      convergeStart: convergeBaseStart + photoIdx * convergeStep + (isPrimary ? 0 : 0.2),
+      convergeStart: convergeBaseStart,
+      erosionSweepDur,
+      grainFlightDur,
       heroW,
       heroH,
       startCenter: new THREE.Vector3(perim.x, perim.y, perim.z),
@@ -431,20 +435,16 @@ export function createPhotoMemoriesLayer(parentGroup) {
           aHeroPos[i3 + 1] = cy * slot.heroH + 0.35;
           aHeroPos[i3 + 2] = 3.4;
 
-          // 2. Perimeter waiting center (stored unscaled; particle offset derived uniformly from aHeroPos so aspect NEVER stretches on 9:16!)
+          // 2. Perimeter waiting center & laminar sand-stream drift vector (flows gently inward toward tree!)
           aStartPos[i3] = slot.startCenter.x;
           aStartPos[i3 + 1] = slot.startCenter.y;
           aStartPos[i3 + 2] = slot.startCenter.z;
 
-          shatterVec.set(
-            cx * (1.2 + Math.random() * 1.3),
-            cy * (1.2 + Math.random() * 1.3),
-            (Math.random() - 0.35) * 1.25
-          );
-          shatterVec.applyMatrix4(rotMat);
-          aShatterDir[i3] = shatterVec.x;
-          aShatterDir[i3 + 1] = shatterVec.y;
-          aShatterDir[i3 + 2] = shatterVec.z;
+          const inwardSignX = slot.startCenter.x < 0 ? 1.0 : -1.0;
+          // Coherent, graceful flowing-sand release drift (drifts softly inward & slightly downward like silk sand!)
+          aShatterDir[i3] = inwardSignX * (0.45 + Math.random() * 0.45);
+          aShatterDir[i3 + 1] = -0.28 + (Math.random() - 0.5) * 0.42;
+          aShatterDir[i3 + 2] = 0.22 + (Math.random() - 0.5) * 0.35;
 
           // 3. Clean regular rounded-rectangle particle position on the tree
           const localX = cx * slot.panelW + (Math.random() - 0.5) * gridPitch * 0.03;
@@ -495,13 +495,28 @@ export function createPhotoMemoriesLayer(parentGroup) {
           aPhotoStage[i4 + 2] = slot.isPrimary ? 1.0 : 0.0;
           aPhotoStage[i4 + 3] = Math.random(); // individual gather stagger seed
 
-          // 7. Sequential per-photo converge start time + per-pixel edge stagger (outer rim peels off first!)
-          const edgeLead = Math.max(0, 1.0 - radDist * 0.65);
-          const perPixelConvergeStart = slot.convergeStart + edgeLead * 0.14 + Math.random() * 0.08;
-          const swirl = (1.45 + Math.random() * 1.85) * (s % 2 === 0 ? 1.0 : -0.85);
+          // 7. Flowing-Sand Erosion Wave ("流沙"):
+          // Erodes smoothly from the inner-bottom edge closest to the tree across to the outer-top corner!
+          const isOnLeft = slot.startCenter.x < 0;
+          const inwardAxis = isOnLeft ? (0.5 - cx) : (0.5 + cx); // 0 on inner edge closest to tree -> 1 on outer edge
+          const gravityAxis = cy + 0.5; // 0 at bottom -> 1 at top (pours from bottom-inner corner first like an hourglass!)
+          const sandDuneWave =
+            0.075 * Math.sin(cy * 11.5 + s * 2.1) +
+            0.045 * Math.cos(cx * 16.0 - cy * 12.0 + s * 1.3);
+          const grainNoise = Math.random() * 0.13;
+          const sandOrder = THREE.MathUtils.clamp(
+            inwardAxis * 0.68 + gravityAxis * 0.24 + sandDuneWave + grainNoise,
+            0.0,
+            1.0
+          );
+
+          const grainReleaseTime = slot.convergeStart + sandOrder * slot.erosionSweepDur;
+          // Cohesive stream swirl (consistent gentle spiral direction per photo so particles flow as unified rivers of sand!)
+          const streamDir = isOnLeft ? 1.0 : -1.0;
+          const swirl = streamDir * (0.95 + (Math.random() - 0.5) * 0.35);
 
           aSeed[i4] = Math.random() * Math.PI * 2;
-          aSeed[i4 + 1] = perPixelConvergeStart;
+          aSeed[i4 + 1] = grainReleaseTime;
           aSeed[i4 + 2] = swirl;
           aSeed[i4 + 3] = targetH;
 
@@ -594,23 +609,24 @@ export function createPhotoMemoriesLayer(parentGroup) {
           float gatherSeed = aPhotoStage.w;
 
           float phase = aSeed.x;
-          float convergeStart = aSeed.y;
+          float grainReleaseTime = aSeed.y;
           float swirl = aSeed.z;
           float targetH = aSeed.w;
 
-          // Sequential per-photo shatter & helical flight into the Christmas tree (one photo at a time!)
-          float cLocalT = uTime - convergeStart;
-          float shatterP = clamp(cLocalT / 0.68, 0.0, 1.0);
-          shatterP = shatterP * shatterP * (3.0 - 2.0 * shatterP);
-
-          float rawFly = clamp((cLocalT - 0.42) / 1.56, 0.0, 1.0);
+          // Flowing-Sand Erosion ("流沙"):
+          // - Before grainReleaseTime: this grain stays 100% intact & crisp on the photo!
+          // - At grainReleaseTime: catches a molten-gold sand-front glint and peels smoothly off the photo!
+          // - After grainReleaseTime: flows in a silky, cohesive golden sand river straight into the Christmas tree!
+          float cLocalT = uTime - grainReleaseTime;
+          float peelP = clamp(cLocalT / 0.22, 0.0, 1.0);
+          float rawFly = clamp(cLocalT / 1.72, 0.0, 1.0);
           float flyP = easeInOutCubic(rawFly);
 
-          // Luminous golden launch pulse right as this photo awakens to peel off into the tree
-          float launchGlow = exp(-pow((cLocalT - 0.18) * 3.8, 2.0)) * step(-0.25, cLocalT);
+          // Glowing golden erosion front dancing right along the melting sand edge of each photo
+          float erosionEdgeGlow = exp(-pow((cLocalT - 0.06) * 7.5, 2.0)) * step(-0.22, cLocalT);
 
           vFlyP = flyP;
-          vShatterP = clamp(shatterP + launchGlow * 0.65, 0.0, 1.0);
+          vShatterP = clamp(peelP * (1.0 - flyP) + erosionEdgeGlow * 0.95, 0.0, 1.0);
           vBorderGlow = borderGlow;
 
           // Responsive perimeter waiting spot — scales ONLY the anchor center, keeping photo aspect ratio 100% undistorted on 9:16 & 16:9!
@@ -678,24 +694,25 @@ export function createPhotoMemoriesLayer(parentGroup) {
             stagePos = waitPos + vec3(cos(phase) * 4.5, sin(phase) * 3.5, -2.5);
           }
 
-          // Fracture drift once all photos have waited and shatter begins
-          vec3 fracturedPos = stagePos + aShatterDir * shatterP * 0.42 * (1.0 - flyP * 0.72);
-          fracturedPos.y += sin(uTime * 1.6 + phase) * 0.04 * shatterP * (1.0 - flyP);
+          // Laminar flowing-sand trajectory:
+          // Untouched grains sit cleanly at stagePos; released grains peel softly inward and stream like silk sand into targetPos!
+          float midFlight = sin(flyP * 3.14159265);
+          float earlyStream = sin(min(1.0, flyP * 1.45) * 3.14159265);
+          vec3 sandStreamOffset = aShatterDir * earlyStream * 0.65;
 
-          // Final settled regular rounded-rectangle particle position on tree
           vec3 targetPos = aTargetPos;
           float breathScale = 1.0 + 0.008 * sin(uTime * 1.25 - targetH * 3.0) * flyP;
           targetPos.xz *= breathScale;
           targetPos.y += sin(uTime * 1.15 + phase) * 0.004 * flyP;
 
-          // Helical inward flight from perimeter waiting spots into the Christmas tree
-          vec3 centerPos = mix(fracturedPos, targetPos, flyP);
-          float midFlight = sin(flyP * 3.14159265);
-          float rotAngle = swirl * midFlight * (1.0 - flyP * 0.3);
+          // Smooth curved sand river flowing from each photo's eroding edge directly into the Christmas tree
+          vec3 centerPos = mix(stagePos, targetPos, flyP) + sandStreamOffset;
+          // Gentle cohesive helical stream ribbon + soft organic wind-ripple along the flowing sand
+          float rotAngle = swirl * midFlight * (1.0 - flyP * 0.35);
           float cR = cos(rotAngle);
           float sR = sin(rotAngle);
           centerPos.xz = mat2(cR, -sR, sR, cR) * centerPos.xz;
-          centerPos.y += midFlight * (0.45 - targetH * 0.28) * 0.85;
+          centerPos.y += midFlight * (sin(flyP * 6.28318 + phase * 0.5) * 0.24 - 0.22 * (1.0 - flyP));
 
           // Facing fade once settled on the 3D tree
           vec3 worldCenter = (modelMatrix * vec4(centerPos, 1.0)).xyz;
@@ -709,30 +726,30 @@ export function createPhotoMemoriesLayer(parentGroup) {
           vTwinkle = mix(0.92, 1.12, pow(tw, 2.4));
           vCascade = exp(-pow((targetH - uStarWave) * 5.0, 2.0)) * step(-0.5, uStarWave);
 
-          // Dynamic particle dot size across ALL 4 phases:
-          // Swirling fine golden dust -> razor-sharp HD center photo -> crisp waiting photo -> HD tree particles
+          // Dynamic particle dot size:
+          // Crisp intact waiting photo -> fine glistening sand grains mid-stream -> crisp HD tree particles
           float dustDotSize = heroDotSize * mix(0.62, 1.0, gatherP);
           float stageDotSize = mix(dustDotSize, waitDotSize * waitResponsiveScale, parkP);
-          float flightShrink = 1.0 - midFlight * 0.2;
+          float sandGrainScale = 1.0 - midFlight * 0.34;
           float settledSize = treeDotSize * (0.96 + 0.08 * tw + vCascade * 0.18);
-          float tileSize = mix(stageDotSize * mix(1.0, 0.82, shatterP), settledSize, flyP) * flightShrink;
+          float tileSize = mix(stageDotSize, settledSize, flyP) * sandGrainScale;
 
-          // 1.0 when locked in the BIG Center Spotlight (or parked intact waiting) -> razor-sharp HD clarity with subtle particle sheen!
-          // 0.0 when swirling as dust, shattering, flying, or settled as tree pointillism -> distinct glowing circular star-particles!
-          float intactStage = smoothstep(0.76, 0.99, gatherP) * (1.0 - shatterP) * (1.0 - flyP);
+          // Intact part of the photo stays RAZOR-SHARP (vHeroCrisp = 1.0) right up until the golden sand wave reaches each grain!
+          float intactStage = smoothstep(0.76, 0.99, gatherP) * (1.0 - peelP) * (1.0 - flyP);
           vHeroCrisp = intactStage * (1.0 - parkArc * 0.75);
 
-          // Gold dust -> Photo color transition during Stage 1 synthesis (and golden trail during park & flight)
-          vGoldMix = (1.0 - smoothstep(0.32, 0.95, gatherP)) * (1.0 - flyP) + parkArc * 0.3;
-          // Crisp brightness spotlight while big at center, slightly softer while waiting on the side so active photo pops!
+          // Flowing sand turns warmly golden along the eroding edge & mid-stream, then resolves back into crisp photo colors on the tree!
+          vGoldMix = (1.0 - smoothstep(0.32, 0.95, gatherP)) * (1.0 - flyP)
+                   + parkArc * 0.3
+                   + erosionEdgeGlow * 0.72
+                   + midFlight * 0.42;
           float isWaitingOnSide = parkP * (1.0 - flyP);
-          vSpotlightBoost = mix(1.0, 0.78, isWaitingOnSide);
+          vSpotlightBoost = mix(1.0, 0.84, isWaitingOnSide);
 
-          // Camera-facing billboard micro-particle (ZERO flutter when locked crisp in center spotlight!)
+          // Camera-facing billboard micro-particle (ZERO flutter on intact portion, gentle grain shimmer mid-stream)
           vec4 mvCenter = modelViewMatrix * vec4(centerPos, 1.0);
-          float flutterAngle = midFlight * (phase * 2.0 + uTime * 3.2)
-                             + (1.0 - gatherP) * phase * 2.4
-                             + shatterP * (1.0 - flyP) * sin(phase * 5.0) * 0.35;
+          float flutterAngle = midFlight * (phase * 1.8 + uTime * 2.6)
+                             + (1.0 - gatherP) * phase * 2.4;
           float cf = cos(flutterAngle);
           float sf = sin(flutterAngle);
           vec2 quadOffset = mat2(cf, -sf, sf, cf) * (position.xy * tileSize);
